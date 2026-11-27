@@ -40,6 +40,8 @@ On that prompt the tools return these numbers (lexical evaluator, deterministic)
 
 Raising `top_k` back to 3 while keeping paragraph chunks still fails the gate (recall_at_k 0.825, MRR 0.746). Reverting to article chunks passes, even at `top_k=1`. The agent has to find that by rerunning, not by guessing.
 
+Those numbers are from the lexical evaluator. In one run with the `judge` evaluator, article chunks at `top_k=1` narrowly failed instead (context_recall 0.875 to 0.819, against a 0.05 threshold), and only restoring both settings passed. Judge scores vary between runs, so treat a miss that small as a tie.
+
 Other prompts:
 
 - `Why did sample:nimbus-weak get worse than sample:nimbus-baseline?` uses two frozen snapshots from [rag-eval-harness](https://github.com/JohnCarl-30/rag-eval-harness).
