@@ -1,7 +1,7 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { compareRuns, DEFAULT_THRESHOLD, triage } from "#lib/compare.ts";
-import { resolveRun } from "#lib/store.ts";
+import { pipelineOf, resolveRun } from "#lib/store.ts";
 
 export default defineTool({
   description:
@@ -16,11 +16,26 @@ export default defineTool({
   }),
   label: { start: ({ baseline, head }) => `Compare ${head} against ${baseline}` },
   async execute({ baseline, head, threshold, rows_per_stage }, ctx) {
+    const [from, to] = [pipelineOf(baseline), pipelineOf(head)];
+    if (from !== to && from !== "external" && to !== "external") {
+      throw new Error(
+        `The baseline comes from ${from} and the head from ${to}. They are different pipelines, so a comparison would not measure the change. ` +
+          "For a demo head, create the baseline with run_pipeline using the settings the pipeline had before (omit every setting for the defaults).",
+      );
+    }
     const [before, after] = await Promise.all([resolveRun(baseline, ctx.abortSignal), resolveRun(head, ctx.abortSignal)]);
     if (before.evaluator !== after.evaluator) {
       throw new Error(`Runs were scored by different evaluators (${before.evaluator} vs ${after.evaluator}); their numbers are not comparable. Re-score one of them.`);
     }
     const report = compareRuns(before, after, threshold);
-    return { baseline, head, evaluator: after.evaluator, ...report, failing_stages: triage(report, before.rows, after.rows, rows_per_stage) };
+    const uncompared = Object.keys(after.means).filter((metric) => !(metric in before.means));
+    return {
+      baseline,
+      head,
+      evaluator: after.evaluator,
+      ...report,
+      ...(uncompared.length > 0 ? { warning: `Not compared, because the baseline has no value for them: ${uncompared.join(", ")}.` } : {}),
+      failing_stages: triage(report, before.rows, after.rows, rows_per_stage),
+    };
   },
 });

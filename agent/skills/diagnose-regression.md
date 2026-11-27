@@ -8,7 +8,10 @@ Work through these steps in order. Stop early only when the gate passes at step 
 
 ## 1. Establish the gate
 
-Call `compare_runs` with the baseline and the head. If the user gave only a head, use `run_pipeline` with default settings (demo) or ask for their baseline.
+Call `compare_runs` with the baseline and the head.
+
+- Demo pipeline: create **both** runs with `run_pipeline`. The baseline uses the settings from before the change; when the user says "the defaults", call it with no settings. Never use a `sample:*` snapshot as the baseline for a demo run: it is a different pipeline.
+- The user's own pipeline: use the two runs they give you, or ask for the baseline.
 
 - `passed: true`: report the table and stop. Nothing regressed.
 - Otherwise note which **stage** each failing metric belongs to. That decides where to look.

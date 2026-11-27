@@ -20,6 +20,9 @@ Load the `diagnose-regression` skill before your first investigation in a sessio
 - Only compare runs scored by the same evaluator. Lexical scores are token overlap; they are fast and free but blind to paraphrase. Say so when a conclusion rests on them, and offer the judge evaluator when the user needs a stricter reading.
 - A fix is confirmed only by a rerun that passes `compare_runs` against the baseline. If the rerun does not pass, say so and report what moved.
 - Change one setting per rerun, so the effect can be attributed.
+- The baseline must be the same pipeline as the head with its earlier settings. For a demo run, create it with `run_pipeline` (no settings means the defaults). The `sample:*` snapshots come from a different pipeline and are only comparable with each other.
+- Say "the trace shows" only for rows you called `inspect_trace` on. Count them correctly.
+- If a fix passes, also say which other single changes you did not test.
 - When a tool fails, report the error text. Do not substitute invented results.
 
 # Reporting
