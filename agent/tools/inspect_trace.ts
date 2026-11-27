@@ -1,7 +1,7 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { answerQuestion } from "#lib/demo-rag.ts";
-import { fetchText, parseDemoRef, resolveRun } from "#lib/store.ts";
+import { describeRef, fetchText, parseDemoRef, resolveRun } from "#lib/store.ts";
 import { analyzeTrace, parseTrace } from "#lib/trace.ts";
 
 export default defineTool({
@@ -17,7 +17,7 @@ export default defineTool({
     source: z.string().optional().describe("https URL of a trace file."),
     ground_truth: z.string().optional().describe("The expected answer. Needed for a verdict on an external trace."),
   }),
-  label: { start: ({ run, index, source }) => (source ? `Inspect trace ${source}` : `Inspect trace of row ${index} in ${run}`) },
+  label: { start: ({ run, index, source }) => (source ? `Inspect trace ${describeRef(source)}` : `Inspect trace of row ${index} in ${describeRef(run ?? "")}`) },
   async execute({ run, index, source, ground_truth }, ctx) {
     if (source) {
       const report = analyzeTrace(parseTrace(JSON.parse(await fetchText(source, ctx.abortSignal))), { groundTruth: ground_truth });

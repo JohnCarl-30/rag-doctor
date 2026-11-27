@@ -1,7 +1,7 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { compareRuns, DEFAULT_THRESHOLD, triage } from "#lib/compare.ts";
-import { pipelineOf, resolveRun } from "#lib/store.ts";
+import { describeRef, pipelineOf, resolveRun } from "#lib/store.ts";
 
 export default defineTool({
   description:
@@ -14,7 +14,7 @@ export default defineTool({
     threshold: z.number().min(0).max(1).default(DEFAULT_THRESHOLD),
     rows_per_stage: z.number().int().min(1).max(10).default(5),
   }),
-  label: { start: ({ baseline, head }) => `Compare ${head} against ${baseline}` },
+  label: { start: ({ baseline, head }) => `Compare ${describeRef(head)} against ${describeRef(baseline)}` },
   async execute({ baseline, head, threshold, rows_per_stage }, ctx) {
     const [from, to] = [pipelineOf(baseline), pipelineOf(head)];
     if (from !== to && from !== "external" && to !== "external") {

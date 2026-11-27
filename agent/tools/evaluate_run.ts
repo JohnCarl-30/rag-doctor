@@ -1,6 +1,6 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
-import { resolveRun, SAMPLE_REFS, summarize } from "#lib/store.ts";
+import { describeRef, resolveRun, SAMPLE_REFS, summarize } from "#lib/store.ts";
 
 export default defineTool({
   description:
@@ -13,7 +13,7 @@ export default defineTool({
     evaluator: z.enum(["as_is", "judge"]).default("as_is"),
     lowest: z.number().int().min(0).max(10).default(3).describe("How many of the lowest-scoring rows to list."),
   }),
-  label: { start: ({ source }) => `Evaluate ${source}` },
+  label: { start: ({ source }) => `Evaluate ${describeRef(source)}` },
   async execute({ source, evaluator, lowest }, ctx) {
     const ref = evaluator === "judge" && !source.startsWith("judge:") ? `judge:${source}` : source;
     const run = await resolveRun(ref, ctx.abortSignal);

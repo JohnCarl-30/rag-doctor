@@ -2,6 +2,8 @@
 
 **Your RAG got worse. Rag Doctor finds out why, shows the step that broke, and tests the fix.**
 
+![Rag Doctor investigating a regression in the web chat: it loads its diagnosis skill, runs the pipeline twice, compares the runs, reads rows and inspects traces](docs/screenshots/web-chat-steps.png)
+
 Rag Doctor is an agent built with [eve](https://eve.dev). Give it a baseline run and a worse run of a retrieval-augmented generation (RAG) pipeline and it works the problem the way an engineer would:
 
 1. **Gate.** Compares the two runs metric by metric and sorts each failing metric into a pipeline stage (retrieval or generation).

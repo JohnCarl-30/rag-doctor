@@ -306,6 +306,28 @@ export function pipelineOf(ref: string): string {
   return "external";
 }
 
+/** A short name for a run reference, for activity labels: only the demo settings that differ from the defaults. */
+export function describeRef(ref: string): string {
+  const key = ref.trim();
+  const judged = key.startsWith("judge:");
+  const base = judged ? key.slice("judge:".length) : key;
+  let name = base;
+  if (base.startsWith("demo:")) {
+    try {
+      const config = parseDemoRef(base);
+      const changed = (Object.keys(DEFAULT_CONFIG) as (keyof DemoConfig)[])
+        .filter((setting) => config[setting] !== DEFAULT_CONFIG[setting])
+        .map((setting) => `${setting}=${config[setting]}`);
+      name = `demo (${changed.join(", ") || "defaults"}${goldenOf(base) ? ", own golden set" : ""})`;
+    } catch {
+      name = "demo run";
+    }
+  } else if (/^https?:\/\//.test(base)) {
+    name = base.split("/").pop() || base;
+  }
+  return judged ? `${name}, judged` : name;
+}
+
 export function summarize(run: Run) {
   return { run: run.run_id, evaluator: run.evaluator, rows: run.rows.length, errors: run.error_count, means: run.means, ...(run.config ? { config: run.config } : {}) };
 }

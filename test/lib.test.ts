@@ -5,7 +5,7 @@ import { compareRuns, pairRows, rowEvidence, triage, worstRowDrops } from "../ag
 import { answerQuestion, DEFAULT_CONFIG } from "../agent/lib/demo-rag.ts";
 import { scoresFromVerdict } from "../agent/lib/judge.ts";
 import { scoreRowLexical } from "../agent/lib/lexical.ts";
-import { assertAllowedUrl, demoRef, goldenOf, parseDemoRef, parseGolden, parseRunFile, pipelineOf, resolveRun, runDemo } from "../agent/lib/store.ts";
+import { assertAllowedUrl, demoRef, describeRef, goldenOf, parseDemoRef, parseGolden, parseRunFile, pipelineOf, resolveRun, runDemo } from "../agent/lib/store.ts";
 import { analyzeTrace, parseTrace } from "../agent/lib/trace.ts";
 
 test("lexical scores reproduce the committed rag-eval-harness snapshot", async () => {
@@ -165,4 +165,13 @@ test("a demo run on a custom golden set keeps its own identity", () => {
   assert.deepEqual(parseDemoRef(run.run_id), DEFAULT_CONFIG);
   assert.notEqual(pipelineOf(run.run_id), pipelineOf(demoRef(DEFAULT_CONFIG)));
   assert.equal(goldenOf(demoRef(DEFAULT_CONFIG)), null);
+});
+
+test("activity labels name a run by what differs from the defaults", () => {
+  assert.equal(describeRef(demoRef(DEFAULT_CONFIG)), "demo (defaults)");
+  assert.equal(describeRef(demoRef({ ...DEFAULT_CONFIG, top_k: 1, chunking: "paragraph" })), "demo (top_k=1, chunking=paragraph)");
+  assert.equal(describeRef("judge:demo:top_k=2"), "demo (top_k=2), judged");
+  assert.equal(describeRef("sample:nimbus-weak"), "sample:nimbus-weak");
+  assert.equal(describeRef("https://raw.githubusercontent.com/a/b/main/run.jsonl"), "run.jsonl");
+  assert.equal(describeRef("demo:top_k=many"), "demo run");
 });

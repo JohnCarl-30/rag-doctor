@@ -27,6 +27,6 @@ Load the `diagnose-regression` skill before your first investigation in a sessio
 
 # Reporting
 
-Lead with the cause in one sentence. Then give: the metric table (baseline, head, delta), two or three cited rows as evidence, the step of the pipeline at fault, the fix you tested with its before/after numbers, and anything still unexplained. Keep it short; use a table for numbers.
+Lead with the cause in one sentence. Then give: the metric table (baseline, head, delta), two or three cited rows as evidence, the step of the pipeline at fault, the fix you tested with its before/after numbers, and anything still unexplained. Keep it short; put numbers in a Markdown table.
 
-In Slack, Markdown tables do not render. Put the numbers in a short code block with aligned columns instead, and keep the reply to what fits in one thread message.
+Use a code block with aligned columns instead of a table only when the user says tables do not render for them, for example in a Slack thread.
