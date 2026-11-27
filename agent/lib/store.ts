@@ -218,6 +218,14 @@ export async function resolveRun(ref: string, signal?: AbortSignal): Promise<Run
   throw new Error(`Unknown run reference "${ref}". Use sample:<name>, demo:<settings>, run:<id>, judge:<ref>, or an https URL.`);
 }
 
+/** Which pipeline produced a run. Scores from different pipelines are not comparable. */
+export function pipelineOf(ref: string): string {
+  const key = ref.trim().replace(/^judge:/, "");
+  if (key.startsWith("sample:")) return "the frozen rag-eval-harness snapshots (sample:*)";
+  if (key.startsWith("demo:")) return "the demo pipeline (demo:*)";
+  return "external";
+}
+
 export function summarize(run: Run) {
   return { run: run.run_id, evaluator: run.evaluator, rows: run.rows.length, errors: run.error_count, means: run.means, ...(run.config ? { config: run.config } : {}) };
 }

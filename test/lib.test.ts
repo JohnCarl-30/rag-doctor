@@ -4,7 +4,7 @@ import { compareRuns, pairRows, rowEvidence, triage, worstRowDrops } from "../ag
 import { answerQuestion, DEFAULT_CONFIG } from "../agent/lib/demo-rag.ts";
 import { scoresFromVerdict } from "../agent/lib/judge.ts";
 import { scoreRowLexical } from "../agent/lib/lexical.ts";
-import { assertAllowedUrl, demoRef, parseDemoRef, parseRunFile, resolveRun, runDemo } from "../agent/lib/store.ts";
+import { assertAllowedUrl, demoRef, parseDemoRef, parseRunFile, pipelineOf, resolveRun, runDemo } from "../agent/lib/store.ts";
 import { analyzeTrace, parseTrace } from "../agent/lib/trace.ts";
 
 test("lexical scores reproduce the committed rag-eval-harness snapshot", async () => {
@@ -122,4 +122,11 @@ test("judge verdicts turn into Ragas-style scores", () => {
   );
   // Relevant contexts sit at ranks 2 and 3: (1/2 + 2/3) / 2.
   assert.deepEqual(metrics, { faithfulness: 0.5, answer_relevancy: 0.5, context_recall: 1, context_precision: 0.5833 });
+});
+
+test("runs are attributed to the pipeline that produced them", () => {
+  assert.notEqual(pipelineOf("sample:nimbus-baseline"), pipelineOf("demo:top_k=1"));
+  assert.equal(pipelineOf("judge:demo:top_k=1"), pipelineOf("demo:top_k=3"));
+  assert.equal(pipelineOf("https://raw.githubusercontent.com/a/b/main/run.json"), "external");
+  assert.equal(pipelineOf("run:abc1"), "external");
 });
