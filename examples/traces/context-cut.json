@@ -1,0 +1,221 @@
+{
+  "ground_truth": "Event data never crosses workspaces.",
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "nimbus-demo-rag"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "rag-doctor.demo"
+          },
+          "spans": [
+            {
+              "traceId": "ce7419903c1c7ed8ae2f9789ea3e2b15",
+              "spanId": "c9c6745e370ed7de",
+              "name": "rag.query",
+              "startTimeUnixNano": "1795805926410922333",
+              "endTimeUnixNano": "1795805926411025228",
+              "attributes": [
+                {
+                  "key": "openinference.span.kind",
+                  "value": {
+                    "stringValue": "CHAIN"
+                  }
+                },
+                {
+                  "key": "input.value",
+                  "value": {
+                    "stringValue": "Can event data cross Nimbus workspaces?"
+                  }
+                },
+                {
+                  "key": "output.value",
+                  "value": {
+                    "stringValue": "A Nimbus workspace holds your p"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "ce7419903c1c7ed8ae2f9789ea3e2b15",
+              "spanId": "937954d67bd9da18",
+              "parentSpanId": "c9c6745e370ed7de",
+              "name": "retrieve",
+              "startTimeUnixNano": "1795805926410935104",
+              "endTimeUnixNano": "1795805926410964946",
+              "attributes": [
+                {
+                  "key": "openinference.span.kind",
+                  "value": {
+                    "stringValue": "RETRIEVER"
+                  }
+                },
+                {
+                  "key": "input.value",
+                  "value": {
+                    "stringValue": "Can event data cross Nimbus workspaces?"
+                  }
+                },
+                {
+                  "key": "retrieval.top_k",
+                  "value": {
+                    "intValue": 3
+                  }
+                },
+                {
+                  "key": "retrieval.documents.0.document.id",
+                  "value": {
+                    "stringValue": "kb-01"
+                  }
+                },
+                {
+                  "key": "retrieval.documents.0.document.score",
+                  "value": {
+                    "doubleValue": 7.1006
+                  }
+                },
+                {
+                  "key": "retrieval.documents.0.document.content",
+                  "value": {
+                    "stringValue": "What is a Nimbus workspace?\n\nA Nimbus workspace holds your projects, teammates, and bill. Event data never crosses workspaces.\n\nCreate one workspace per company. Agencies that run analytics for several clients should create one workspace per client so invoices and retention settings stay separate.\n\nThe owner can rename a workspace from Settings → General. Changing the name does not change the workspace ID used in the API."
+                  }
+                },
+                {
+                  "key": "retrieval.documents.1.document.id",
+                  "value": {
+                    "stringValue": "kb-02"
+                  }
+                },
+                {
+                  "key": "retrieval.documents.1.document.score",
+                  "value": {
+                    "doubleValue": 3.45
+                  }
+                },
+                {
+                  "key": "retrieval.documents.1.document.content",
+                  "value": {
+                    "stringValue": "How billing works: seats and events\n\nNimbus bills two dimensions.\n\nSeats: every person with login access counts, including viewers. Pending invites do not count until they accept.\n\nEvents: tracked product events that land in Nimbus. Internal `nimbus.*` system events are free and do not count toward quota.\n\nPlans: Starter (3 seats, 1M events), Growth (10 seats, 10M events), Scale (unlimited seats, custom events). If you exceed events mid-cycle we do not drop data. We invoice the overage on the next statement at $0.00012 per extra event.\n\nSeat count on the invoice is a snapshot from the last day of the billing period. If someone left on day 28 they still appear on that invoice."
+                  }
+                },
+                {
+                  "key": "retrieval.documents.2.document.id",
+                  "value": {
+                    "stringValue": "kb-10"
+                  }
+                },
+                {
+                  "key": "retrieval.documents.2.document.score",
+                  "value": {
+                    "doubleValue": 3.45
+                  }
+                },
+                {
+                  "key": "retrieval.documents.2.document.content",
+                  "value": {
+                    "stringValue": "A funnel shows zeros or a sudden drop\n\nIf a funnel that used to work now shows zero:\n\n1. Open each step and confirm the event name still matches what the SDK sends. Renaming an event in code does not rename historical events.\n2. Check filters on the funnel (browser, plan, country). A filter on `plan = pro` hides free users.\n3. Timezone: Nimbus stores UTC. The chart timezone is a display setting. A \"today\" funnel at 01:00 in Manila is still \"yesterday\" in UTC.\n\nData is not sampled on Growth or Scale. Starter samples at 1% after 200k events in a day, which can make a funnel look empty for rare steps. Upgrade or look at a longer range."
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "ce7419903c1c7ed8ae2f9789ea3e2b15",
+              "spanId": "78b3b1d9ca90df7a",
+              "parentSpanId": "c9c6745e370ed7de",
+              "name": "build_prompt",
+              "startTimeUnixNano": "1795805926410975707",
+              "endTimeUnixNano": "1795805926410983543",
+              "attributes": [
+                {
+                  "key": "openinference.span.kind",
+                  "value": {
+                    "stringValue": "CHAIN"
+                  }
+                },
+                {
+                  "key": "input.value",
+                  "value": {
+                    "stringValue": "3 documents, 1763 chars"
+                  }
+                },
+                {
+                  "key": "output.value",
+                  "value": {
+                    "stringValue": "60 chars"
+                  }
+                },
+                {
+                  "key": "rag.context.char_limit",
+                  "value": {
+                    "intValue": 60
+                  }
+                },
+                {
+                  "key": "rag.context.truncated",
+                  "value": {
+                    "boolValue": true
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "ce7419903c1c7ed8ae2f9789ea3e2b15",
+              "spanId": "6cd43485db5b6eb2",
+              "parentSpanId": "c9c6745e370ed7de",
+              "name": "generate",
+              "startTimeUnixNano": "1795805926410991447",
+              "endTimeUnixNano": "1795805926411006492",
+              "attributes": [
+                {
+                  "key": "openinference.span.kind",
+                  "value": {
+                    "stringValue": "LLM"
+                  }
+                },
+                {
+                  "key": "llm.model_name",
+                  "value": {
+                    "stringValue": "extractive-demo"
+                  }
+                },
+                {
+                  "key": "input.value",
+                  "value": {
+                    "stringValue": "Answer from the context only.\n\nContext:\nWhat is a Nimbus workspace?\n\nA Nimbus workspace holds your p\n\nQuestion: Can event data cross Nimbus workspaces?"
+                  }
+                },
+                {
+                  "key": "output.value",
+                  "value": {
+                    "stringValue": "A Nimbus workspace holds your p"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

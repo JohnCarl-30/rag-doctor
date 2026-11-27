@@ -43,12 +43,86 @@ export function goldenSet(): GoldenRow[] {
   return SAMPLES["nimbus-baseline"]!.rows.map((row) => ({ question: row.question, ground_truth: row.ground_truth }));
 }
 
-export function demoRef(config: DemoConfig): string {
+export const GOLDEN_ROW_CAP = 200;
+
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let quoted = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i]!;
+    if (quoted) {
+      if (char === '"' && text[i + 1] === '"') (field += '"'), (i += 1);
+      else if (char === '"') quoted = false;
+      else field += char;
+    } else if (char === '"') quoted = true;
+    else if (char === ",") (row.push(field), (field = ""));
+    else if (char === "\n" || char === "\r") {
+      if (char === "\r" && text[i + 1] === "\n") i += 1;
+      row.push(field);
+      if (row.some((cell) => cell.trim())) rows.push(row);
+      row = [];
+      field = "";
+    } else field += char;
+  }
+  row.push(field);
+  if (row.some((cell) => cell.trim())) rows.push(row);
+  return rows;
+}
+
+/**
+ * A golden set: questions with the answers you expect. Accepts a JSON array, an object
+ * with `rows`, JSONL, or CSV with a header row. Columns: `question` (or `user_input`)
+ * and `ground_truth` (or `reference`).
+ */
+export function parseGolden(text: string): GoldenRow[] {
+  const trimmed = text.trim();
+  let items: Record<string, unknown>[];
+  if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+    const parsed = parseRunFile(trimmed, "golden");
+    items = parsed.kind === "run" ? parsed.run.rows.map((row) => ({ ...row })) : parsed.rows.map((row) => ({ ...row }));
+  } else {
+    const [header, ...lines] = parseCsv(trimmed);
+    const names = (header ?? []).map((name) => name.trim().toLowerCase());
+    items = lines.map((cells) => Object.fromEntries(names.map((name, index) => [name, cells[index] ?? ""])));
+  }
+  const rows = items
+    .map((item) => {
+      const truth = item.ground_truth ?? item.reference;
+      return { question: String(item.question ?? item.user_input ?? "").trim(), ground_truth: truth == null || !String(truth).trim() ? null : String(truth).trim() };
+    })
+    .filter((row) => row.question);
+  if (rows.length === 0) throw new Error("The golden set has no rows with a `question`.");
+  if (rows.length > GOLDEN_ROW_CAP) throw new Error(`The golden set has ${rows.length} questions; the limit is ${GOLDEN_ROW_CAP}.`);
+  return rows;
+}
+
+const goldenCache = new Map<string, GoldenRow[]>();
+
+/** The bundled Nimbus questions, or the golden set at an https URL. */
+export async function loadGolden(source?: string | null, signal?: AbortSignal): Promise<GoldenRow[]> {
+  if (!source) return goldenSet();
+  const cached = goldenCache.get(source);
+  if (cached) return cached;
+  const rows = parseGolden(await fetchText(source, signal));
+  goldenCache.set(source, rows);
+  return rows;
+}
+
+export function demoRef(config: DemoConfig, golden?: string | null): string {
   const params = new URLSearchParams();
   for (const key of Object.keys(DEFAULT_CONFIG).sort() as (keyof DemoConfig)[]) {
     params.set(key, String(config[key]));
   }
+  if (golden) params.set("golden", golden);
   return `demo:${params.toString()}`;
+}
+
+/** The golden-set URL a demo reference was run on, or null for the bundled set. */
+export function goldenOf(ref: string): string | null {
+  const key = ref.trim().replace(/^judge:/, "");
+  return key.startsWith("demo:") ? new URLSearchParams(key.slice("demo:".length)).get("golden") : null;
 }
 
 export function parseDemoRef(ref: string): DemoConfig {
@@ -71,12 +145,12 @@ export function parseDemoRef(ref: string): DemoConfig {
   return config;
 }
 
-export function runDemo(config: DemoConfig): Run {
-  const ref = demoRef(config);
+export function runDemo(config: DemoConfig, golden?: { source: string; rows: GoldenRow[] }): Run {
+  const ref = demoRef(config, golden?.source);
   const cached = cache.get(ref);
   if (cached) return cached;
-  const rows = goldenSet().map((item) => scoreRowLexical(answerQuestion(item.question, config, item.ground_truth).row));
-  const run = buildRun(rows, { run_id: ref, evaluator: "lexical", label: "nimbus-demo", config: { ...config } });
+  const rows = (golden?.rows ?? goldenSet()).map((item) => scoreRowLexical(answerQuestion(item.question, config, item.ground_truth).row));
+  const run = buildRun(rows, { run_id: ref, evaluator: "lexical", label: "nimbus-demo", config: { ...config, ...(golden ? { golden: golden.source } : {}) } });
   cache.set(ref, run);
   return run;
 }
@@ -200,7 +274,10 @@ export async function resolveRun(ref: string, signal?: AbortSignal): Promise<Run
     cache.set(key, run);
     return run;
   }
-  if (key.startsWith("demo:")) return runDemo(parseDemoRef(key));
+  if (key.startsWith("demo:")) {
+    const source = goldenOf(key);
+    return runDemo(parseDemoRef(key), source ? { source, rows: await loadGolden(source, signal) } : undefined);
+  }
   if (key.startsWith("judge:")) {
     const { scoreRowsWithJudge } = await import("./judge.ts");
     const inner = await resolveRun(key.slice("judge:".length), signal);
@@ -222,7 +299,10 @@ export async function resolveRun(ref: string, signal?: AbortSignal): Promise<Run
 export function pipelineOf(ref: string): string {
   const key = ref.trim().replace(/^judge:/, "");
   if (key.startsWith("sample:")) return "the frozen rag-eval-harness snapshots (sample:*)";
-  if (key.startsWith("demo:")) return "the demo pipeline (demo:*)";
+  if (key.startsWith("demo:")) {
+    const golden = goldenOf(key);
+    return golden ? `the demo pipeline on the golden set at ${golden}` : "the demo pipeline (demo:*)";
+  }
   return "external";
 }
 

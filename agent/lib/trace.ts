@@ -191,6 +191,27 @@ const coverage = (truth: Set<string>, text: string): number =>
 const COVERED = 0.5;
 
 /**
+ * Did the expected fact reach the model input? The question itself usually repeats words
+ * of the answer, so word overlap with the whole prompt proves nothing. When the retrieved
+ * document is known, look for its sentence that carries the fact instead.
+ */
+function reachedModel(truthText: string, truth: Set<string>, doc: string | null, prompt: string): boolean {
+  if (!doc) return coverage(truth, prompt) >= COVERED;
+  const sentences = doc.split(/\n+|(?<=[.!?])\s+/).map((sentence) => sentence.trim()).filter(Boolean);
+  let best = "";
+  let bestScore = 0;
+  for (const sentence of sentences) {
+    const score = coverage(truth, sentence);
+    if (score > bestScore) (best = sentence), (bestScore = score);
+  }
+  if (!best) return coverage(truth, prompt) >= COVERED;
+  if (prompt.includes(best) || prompt.includes(truthText)) return true;
+  // The prompt may reflow whitespace.
+  const flat = prompt.replace(/\s+/g, " ");
+  return flat.includes(best.replace(/\s+/g, " "));
+}
+
+/**
  * Walk a RAG trace step by step and name the first step where the answer was lost.
  * With a ground truth it follows the fact through the pipeline: retrieved, then
  * passed to the model, then present in the output.
@@ -283,7 +304,7 @@ export function analyzeTrace(trace: Trace, options: { groundTruth?: string | nul
         stage: "retrieval",
         reason: `None of the ${docs.length} retrieved documents contains the expected fact, so the model never saw it.`,
       };
-    } else if (llm && coverage(truth, prompt) < COVERED) {
+    } else if (llm && !reachedModel(truthText, truth, rank ? docs[rank - 1]!.content : null, prompt)) {
       const between = retriever
         ? spans.filter((span) => span.startMs >= retriever.startMs && span.startMs <= llm.startMs && span !== retriever && span !== llm && span.parentId)
         : [];

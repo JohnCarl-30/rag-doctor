@@ -13,7 +13,8 @@
     "eval": "eve eval",
     "start": "eve start",
     "typecheck": "tsc",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test test/*.test.ts",
+    "examples": "node scripts/make-example-traces.ts"
   },
   "dependencies": {
     "@vercel/connect": "^2.9.6",
