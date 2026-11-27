@@ -48,7 +48,11 @@ If the head's settings are known (`config` on the run), diff them against the ba
 
 Call `run_pipeline` with the head's settings and **one** change, then `compare_runs` against the original baseline.
 
-- Passes: the fix is confirmed. Report the before/after numbers.
+When several settings changed between the baseline and the head, revert them **one at a time**, each from the head's settings, and compare every one of those runs before you conclude. That shows which change matters; the first passing rerun is not the end if others are untested and cheap.
+
+Restoring all settings at once reproduces the baseline. That is a rollback: it always "passes" and proves nothing about the cause. Mention it as the fallback, never as the confirmed fix, and do not compare the baseline with itself.
+
+- Passes: the fix is confirmed. Report the before/after numbers, and how close the nearest metric came to the threshold. A pass within 0.01 of the threshold is fragile; say so.
 - Still failing but better: keep the change, form the next hypothesis, repeat from step 2 on the new run.
 - No change or worse: revert it and try the next suspect.
 

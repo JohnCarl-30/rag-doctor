@@ -28,6 +28,12 @@ export default defineTool({
       throw new Error(`Runs were scored by different evaluators (${before.evaluator} vs ${after.evaluator}); their numbers are not comparable. Re-score one of them.`);
     }
     const report = compareRuns(before, after, threshold);
+    if (before.run_id === after.run_id) {
+      throw new Error(
+        "The baseline and the head are the same run, so the comparison would pass by definition. Restoring every setting is a rollback, not a tested fix: " +
+          "report it as the fallback, and test the changed settings one at a time to find which one matters.",
+      );
+    }
     const uncompared = Object.keys(after.means).filter((metric) => !(metric in before.means));
     return {
       baseline,
