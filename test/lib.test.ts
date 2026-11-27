@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { compareRuns, pairRows, rowEvidence, triage, worstRowDrops } from "../agent/lib/compare.ts";
+import { answerQuestion, DEFAULT_CONFIG } from "../agent/lib/demo-rag.ts";
+import { scoresFromVerdict } from "../agent/lib/judge.ts";
+import { scoreRowLexical } from "../agent/lib/lexical.ts";
+import { assertAllowedUrl, demoRef, parseDemoRef, parseRunFile, resolveRun, runDemo } from "../agent/lib/store.ts";
+import { analyzeTrace, parseTrace } from "../agent/lib/trace.ts";
+
+test("lexical scores reproduce the committed rag-eval-harness snapshot", async () => {
+  for (const ref of ["sample:nimbus-baseline", "sample:nimbus-weak"]) {
+    const run = await resolveRun(ref);
+    for (const row of run.rows) {
+      const rescored = scoreRowLexical(row).metrics;
+      for (const [name, value] of Object.entries(row.metrics)) assert.equal(rescored[name], value, `${ref} ${name}: ${row.question}`);
+    }
+  }
+});
+
+test("the gate fails the weak sample on context recall only", async () => {
+  const [baseline, head] = await Promise.all([resolveRun("sample:nimbus-baseline"), resolveRun("sample:nimbus-weak")]);
+  const report = compareRuns(baseline, head);
+  assert.equal(report.passed, false);
+  assert.deepEqual(report.deltas.filter((item) => item.dropped).map((item) => item.metric), ["context_recall"]);
+  const groups = triage(report, baseline.rows, head.rows);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0]!.stage, "retrieval");
+  const evidence = rowEvidence(groups[0]!.rows[0]!.index, ...(pairRows(baseline.rows, head.rows)[groups[0]!.rows[0]!.index] as [any, any]));
+  assert.ok(evidence.lost_contexts.length > 0);
+});
+
+test("rows pair by question, not position", () => {
+  const row = (question: string, recall: number) => ({ question, answer: "a", retrieved_contexts: [], ground_truth: "g", metrics: { context_recall: recall }, error: null });
+  const drops = worstRowDrops([row("one", 1), row("two", 1)], [row("two", 0.2), row("one", 1)]);
+  assert.deepEqual(drops.map((drop) => [drop.index, drop.question, drop.drop]), [[0, "two", 0.8]]);
+});
+
+test("more errored rows fail the gate even when means hold", () => {
+  const run = (errors: number) => ({ run_id: "x", evaluator: "lexical", means: { faithfulness: 1 }, error_count: errors, rows: [] });
+  assert.equal(compareRuns(run(0), run(2)).passed, false);
+});
+
+test("a drop of exactly the threshold passes", () => {
+  const run = (recall: number) => ({ run_id: "x", evaluator: "lexical", means: { recall_at_k: recall }, error_count: 0, rows: [] });
+  assert.equal(compareRuns(run(0.9), run(0.85), 0.05).passed, true);
+  assert.equal(compareRuns(run(0.9), run(0.84), 0.05).passed, false);
+});
+
+test("demo references round-trip and reject bad settings", () => {
+  const config = { ...DEFAULT_CONFIG, top_k: 1, chunking: "paragraph" as const };
+  assert.deepEqual(parseDemoRef(demoRef(config)), config);
+  assert.deepEqual(parseDemoRef("demo:top_k=2"), { ...DEFAULT_CONFIG, top_k: 2 });
+  assert.throws(() => parseDemoRef("demo:top_k=many"));
+  assert.throws(() => parseDemoRef("demo:chunking=sentence"));
+});
+
+test("the demo pipeline is deterministic", () => {
+  const first = answerQuestion("Can event data cross Nimbus workspaces?", DEFAULT_CONFIG).row;
+  const second = answerQuestion("Can event data cross Nimbus workspaces?", DEFAULT_CONFIG).row;
+  assert.deepEqual(first, second);
+  assert.equal(first.retrieved_contexts.length, 3);
+});
+
+test("trace verdict follows the expected fact through the pipeline", () => {
+  const baseline = runDemo(DEFAULT_CONFIG);
+  const verdict = (config: typeof DEFAULT_CONFIG, index: number) => {
+    const row = baseline.rows[index]!;
+    return analyzeTrace(parseTrace(answerQuestion(row.question, config, row.ground_truth).trace), { groundTruth: row.ground_truth }).verdict;
+  };
+  const healthy = baseline.rows.findIndex((_, index) => verdict(DEFAULT_CONFIG, index).stage === "none");
+  assert.ok(healthy >= 0);
+  // Cutting the context to a few characters removes the fact after retrieval found it.
+  const cut = verdict({ ...DEFAULT_CONFIG, context_char_limit: 20 }, healthy);
+  assert.equal(cut.stage, "context_assembly");
+  assert.equal(cut.failing_step, "build_prompt");
+});
+
+test("trace parser reads flat OpenInference spans and flags errors and empty retrieval", () => {
+  const report = analyzeTrace(
+    parseTrace({
+      spans: [
+        { context: { trace_id: "t1", span_id: "a" }, name: "query", span_kind: "CHAIN", start_time: "2026-01-01T00:00:00.000Z", end_time: "2026-01-01T00:00:02.000Z", attributes: {} },
+        { context: { trace_id: "t1", span_id: "b" }, parent_id: "a", name: "vector_search", start_time: "2026-01-01T00:00:00.100Z", end_time: "2026-01-01T00:00:00.300Z", attributes: { openinference: { span: { kind: "RETRIEVER" } } } },
+        { context: { trace_id: "t1", span_id: "c" }, parent_id: "a", name: "chat", status_code: "ERROR", status_message: "rate limited", start_time: "2026-01-01T00:00:00.400Z", end_time: "2026-01-01T00:00:01.900Z", attributes: { "gen_ai.operation.name": "chat" } },
+      ],
+    }),
+  );
+  assert.equal(report.trace_id, "t1");
+  assert.deepEqual(report.steps.map((step) => step.kind), ["CHAIN", "RETRIEVER", "LLM"]);
+  assert.equal(report.steps[1]!.ms, 200);
+  assert.equal(report.verdict.stage, "error");
+  assert.equal(report.verdict.failing_step, "chat");
+  assert.ok(report.findings.some((finding) => finding.message === "Retriever returned no documents."));
+});
+
+test("run files parse as snapshots, arrays, or JSONL", () => {
+  const jsonl = '{"user_input":"q1","response":"a1","contexts":["c1"],"reference":"g1"}\n{"question":"q2","answer":"a2","retrieved_contexts":"[\\"c2\\"]"}\n';
+  const parsed = parseRunFile(jsonl, "x");
+  assert.equal(parsed.kind, "rows");
+  assert.deepEqual(parsed.kind === "rows" && parsed.rows.map((row) => [row.question, row.answer, row.retrieved_contexts, row.ground_truth]), [["q1", "a1", ["c1"], "g1"], ["q2", "a2", ["c2"], null]]);
+  const snapshot = parseRunFile(JSON.stringify({ evaluator: "ragas", rows: [{ question: "q", answer: "a", retrieved_contexts: [], metrics: { faithfulness: 0.5 } }] }), "y");
+  assert.equal(snapshot.kind === "run" && snapshot.run.means.faithfulness, 0.5);
+  assert.throws(() => parseRunFile("{\"means\":{}}", "z"));
+});
+
+test("URL fetches are limited to the allowlist", () => {
+  assert.throws(() => assertAllowedUrl("https://example.com/run.json"), /not allowed/);
+  assert.throws(() => assertAllowedUrl("http://raw.githubusercontent.com/x"), /https/);
+  assert.equal(assertAllowedUrl("https://raw.githubusercontent.com/a/b/main/run.json").hostname, "raw.githubusercontent.com");
+  assert.equal(assertAllowedUrl("http://localhost:8080/query").port, "8080");
+});
+
+test("judge verdicts turn into Ragas-style scores", () => {
+  const metrics = scoresFromVerdict(
+    {
+      answer_claims: [{ claim: "a", supported_by_context: true }, { claim: "b", supported_by_context: false }],
+      ground_truth_statements: [{ statement: "s", found_in_context: true }],
+      context_relevant: [false, true, true],
+      answer_relevancy: 0.5,
+    },
+    { question: "q", answer: "a", ground_truth: "g", retrieved_contexts: ["1", "2", "3"] },
+  );
+  // Relevant contexts sit at ranks 2 and 3: (1/2 + 2/3) / 2.
+  assert.deepEqual(metrics, { faithfulness: 0.5, answer_relevancy: 0.5, context_recall: 1, context_precision: 0.5833 });
+});
