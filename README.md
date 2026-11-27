@@ -89,7 +89,7 @@ Tools only fetch from hosts on an allowlist:
 | --- | --- | --- |
 | `RAG_DOCTOR_ALLOWED_HOSTS` | `localhost,127.0.0.1,raw.githubusercontent.com,gist.githubusercontent.com` | Comma-separated hosts the tools may fetch. `*` allows any. |
 | `RAG_DOCTOR_SUT_TOKEN` | unset | Sent as a bearer token to your pipeline endpoint. |
-| `RAG_DOCTOR_JUDGE_MODEL` | `openai/gpt-6-luna-fast` | AI Gateway model for the `judge` evaluator. |
+| `RAG_DOCTOR_JUDGE_MODEL` | the agent's default (`claude-sonnet-5`) | Anthropic model ID for the `judge` evaluator. It calls the Anthropic API directly with `ANTHROPIC_API_KEY`. |
 
 ## Evaluators
 
