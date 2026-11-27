@@ -1,0 +1,60 @@
+Rag Doctor
+New chat
+
+Our demo pipeline got worse after a deploy. The new settings are chunking=paragraph and top_k=1; before it ran on the defaults. Find the cause and test a fix.
+
+Worked for 3s
+5 steps
+Loaded skill diagnose-regression
+Thought
+Run demo pipeline (defaults)
+Run demo pipeline (top_k=1, chunking=paragraph)
+Compare demo:chunking=paragraph&context_char_limit=0&max_sentences=2&title_boost=true&top_k=1 against demo:chunking=article&context_char_limit=0&max_sentences=2&title_boost=true&top_k=3
+
+Retrieval is the main failing stage. Let me examine evidence rows.
+
+Worked for 35s
+18 steps
+Read row 9
+Read row 13
+Read row 21
+Inspect trace of row 9 in demo:chunking=paragraph&context_char_limit=0&max_sentences=2&title_boost=true&top_k=1
+Inspect trace of row 13 in demo:chunking=paragraph&context_char_limit=0&max_sentences=2&title_boost=true&top_k=1
+Inspect trace of row 21 in demo:chunking=paragraph&context_char_limit=0&max_sentences=2&title_boost=true&top_k=1
+Thought
+Run demo pipeline (top_k=3, chunking=paragraph)
+Thought
+Compare demo:chunking=paragraph&context_char_limit=0&max_sentences=2&title_boost=true&top_k=3 against demo:chunking=article&context_char_limit=0&max_sentences=2&title_boost=true&top_k=3
+Read row 13
+Read row 23
+Read row 28
+Thought
+Run demo pipeline (top_k=3, chunking=article)
+Thought
+Compare demo:chunking=article&context_char_limit=0&max_sentences=2&title_boost=true&top_k=3 against demo:chunking=article&context_char_limit=0&max_sentences=2&title_boost=true&top_k=3
+Thought
+
+Cause: Retrieval regressed because the deploy cut top_k from 3→1 and switched chunking from article→paragraph. Shrinking to 1 result meant the single retrieved paragraph had to be exactly right; breaking articles into paragraphs then diluted ranking scores across fragments, so even restoring top_k=3 alone left the correct fragment out of the top 3 on several questions. (Lexical evaluator — token overlap, not paraphrase-aware.)
+
+metric              baseline   head(k1,para)   delta
+faithfulness          1.000       1.000         0.000
+answer_relevancy      0.686       0.620        -0.065
+context_precision     0.058       0.360        +0.302
+context_recall        0.895       0.759        -0.136
+recall_at_k           0.900       0.700        -0.200
+mrr                   0.875       0.700        -0.175
+
+Evidence (retrieval stage, 3 rows, inspect_trace verdict = retrieval on all 3):
+
+Row 9, "What is the Growth plan event quota?" — the trace shows "None of the 1 retrieved documents contains the expected fact, so the model never saw it." head retrieved only the "Data retention windows" paragraph, losing the billing article that had the answer (mrr 1→0, recall_at_k 1→0).
+Row 13, "Which plans include SSO?" — same verdict; head kept just the SSO-setup paragraph and dropped the billing-plans paragraph (mrr 0.5→0).
+Row 21, "How long does Starter keep raw events?" — same verdict; head answer dropped the retention sentence entirely (context_recall 0.94→0.12).
+
+Fix path tested (one change at a time):
+
+top_k 1→3 (keep chunking=paragraph): recall_at_k 0.700→0.825, mrr 0.700→0.746 — improved but compare_runs still failed (mrr, recall_at_k still down). Rows 13/23/28 showed the lost context as fragments of the baseline's single article — chunking was fragmenting the needed facts across pieces that then competed for rank, per the "contexts are fragments" pattern.
+chunking paragraph→article (keep top_k=3) — i.e., full revert to defaults: compare_runs passed, all six metrics delta = 0.000 (run is identical to the pre-deploy baseline).
+
+Confirmed fix: revert both settings — top_k=3, chunking=article.
+
+Not tested: keeping chunking=paragraph with a larger context_char_limit or different top_k (e.g. 5) to see if paragraph chunking could be salvaged without reverting chunking; also didn't test title_boost or max_sentences changes, since both were unchanged from baseline.
