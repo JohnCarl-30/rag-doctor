@@ -21,7 +21,17 @@ const SYSTEM = `You grade one answer from a retrieval-augmented system. Judge on
 Break the answer and the ground truth into short standalone statements before judging them.
 A claim is supported only when a context states it; outside knowledge does not count.`;
 
-export const judgeModel = (): string => process.env.RAG_DOCTOR_JUDGE_MODEL ?? "openai/gpt-6-luna-fast";
+/**
+ * The judge calls Anthropic directly with ANTHROPIC_API_KEY, like the agent itself.
+ * RAG_DOCTOR_JUDGE_MODEL picks the model: a bare Anthropic id (e.g. "claude-haiku-5-5"),
+ * or "provider/model" to route through Vercel AI Gateway instead.
+ */
+async function judgeModel() {
+  const configured = process.env.RAG_DOCTOR_JUDGE_MODEL?.trim();
+  if (configured?.includes("/")) return configured;
+  const { anthropic } = await import("eve/models/anthropic");
+  return configured ? anthropic(configured) : anthropic();
+}
 
 const ratio = (hits: number, total: number): number => (total === 0 ? 0 : round(hits / total));
 
@@ -54,7 +64,7 @@ async function judgeRow(row: EvalRow, signal?: AbortSignal): Promise<RowScore> {
     const { generateText, Output } = await import("ai");
     const contexts = row.retrieved_contexts.map((context, index) => `[Context ${index + 1}]\n${context.slice(0, 4000)}`).join("\n\n");
     const result = await generateText({
-      model: judgeModel(),
+      model: await judgeModel(),
       system: SYSTEM,
       prompt: `Question: ${row.question}\n\nGround truth: ${row.ground_truth ?? "(none)"}\n\nAnswer: ${row.answer ?? ""}\n\n${contexts || "(no contexts retrieved)"}`,
       output: Output.object({ schema: Verdict }),

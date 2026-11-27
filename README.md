@@ -13,7 +13,7 @@ Metrics follow the [Ragas](https://docs.ragas.io) definitions: faithfulness, ans
 
 ## Try it
 
-Requires Node.js 24 or newer and a model credential that eve accepts (an AI Gateway, OpenAI or Anthropic key, or `/login` in the terminal UI).
+Requires Node.js 24 or newer and an Anthropic API key. Put it in `.env.local` as `ANTHROPIC_API_KEY=...`. To use another provider, change the model in [`agent/agent.ts`](agent/agent.ts).
 
 ```bash
 npm install
@@ -89,12 +89,13 @@ Tools only fetch from hosts on an allowlist:
 | --- | --- | --- |
 | `RAG_DOCTOR_ALLOWED_HOSTS` | `localhost,127.0.0.1,raw.githubusercontent.com,gist.githubusercontent.com` | Comma-separated hosts the tools may fetch. `*` allows any. |
 | `RAG_DOCTOR_SUT_TOKEN` | unset | Sent as a bearer token to your pipeline endpoint. |
-| `RAG_DOCTOR_JUDGE_MODEL` | `openai/gpt-6-luna-fast` | AI Gateway model for the `judge` evaluator. |
+| `ANTHROPIC_API_KEY` | required | Used by the agent and by the `judge` evaluator. |
+| `RAG_DOCTOR_JUDGE_MODEL` | eve's Anthropic default | Model for the `judge` evaluator: a bare Anthropic model id, or `provider/model` to route through Vercel AI Gateway. |
 
 ## Evaluators
 
 - **lexical** (default): token overlap. Free, instant and deterministic, but blind to paraphrase. It is a port of the `lexical` evaluator in rag-eval-harness, and a test checks that it reproduces that project's committed scores exactly.
-- **judge**: one structured LLM call per row. Faithfulness, context recall and context precision follow the Ragas formulas. Answer relevancy uses a rubric where Ragas uses embeddings, so that one number is not comparable with Ragas output.
+- **judge**: one structured LLM call per row, on the same Anthropic key as the agent. The judge and the agent are then the same model family, which is a weaker independent check than a second vendor; set `RAG_DOCTOR_JUDGE_MODEL` to change it. Faithfulness, context recall and context precision follow the Ragas formulas. Answer relevancy uses a rubric where Ragas uses embeddings, so that one number is not comparable with Ragas output.
 
 ## Develop
 
