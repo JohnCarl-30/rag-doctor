@@ -1,0 +1,223 @@
+import baselineSample from "./data/baseline.json" with { type: "json" };
+import weakSample from "./data/weak.json" with { type: "json" };
+import { answerQuestion, DEFAULT_CONFIG, type DemoConfig } from "./demo-rag.ts";
+import { buildRun, scoreRowLexical } from "./lexical.ts";
+import type { EvalRow, RowScore, Run } from "./types.ts";
+
+/**
+ * Runs are addressed by a reference string the model can pass between tools:
+ *   sample:nimbus-baseline | sample:nimbus-weak   bundled snapshots from rag-eval-harness
+ *   demo:top_k=1&title_boost=false                the demo pipeline with these settings
+ *   https://...                                   a run snapshot or trace rows to fetch
+ *   run:<id>                                      a run created earlier in this process
+ *   judge:<ref>                                   <ref> re-scored by the LLM judge
+ * Sample and demo references are recomputed on demand, so they survive a restart.
+ */
+const SAMPLES: Record<string, Run> = {
+  "nimbus-baseline": baselineSample as unknown as Run,
+  "nimbus-weak": weakSample as unknown as Run,
+};
+
+export const SAMPLE_REFS = Object.keys(SAMPLES).map((name) => `sample:${name}`);
+
+const cache = new Map<string, Run>();
+let counter = 0;
+
+export function saveRun(run: Run): string {
+  cache.set(run.run_id, run);
+  return run.run_id;
+}
+
+export function newRunId(): string {
+  counter += 1;
+  return `run:${Date.now().toString(36)}${counter}`;
+}
+
+export interface GoldenRow {
+  question: string;
+  ground_truth: string | null;
+}
+
+/** The 40 Nimbus questions with their expected answers. */
+export function goldenSet(): GoldenRow[] {
+  return SAMPLES["nimbus-baseline"]!.rows.map((row) => ({ question: row.question, ground_truth: row.ground_truth }));
+}
+
+export function demoRef(config: DemoConfig): string {
+  const params = new URLSearchParams();
+  for (const key of Object.keys(DEFAULT_CONFIG).sort() as (keyof DemoConfig)[]) {
+    params.set(key, String(config[key]));
+  }
+  return `demo:${params.toString()}`;
+}
+
+export function parseDemoRef(ref: string): DemoConfig {
+  const params = new URLSearchParams(ref.slice("demo:".length));
+  const config: DemoConfig = { ...DEFAULT_CONFIG };
+  const number = (key: string, fallback: number) => {
+    const value = params.get(key);
+    if (value === null) return fallback;
+    const parsed = Number(value);
+    if (!Number.isInteger(parsed) || parsed < 0) throw new Error(`demo reference: ${key} must be a non-negative integer`);
+    return parsed;
+  };
+  config.top_k = Math.max(1, number("top_k", config.top_k));
+  config.context_char_limit = number("context_char_limit", config.context_char_limit);
+  config.max_sentences = Math.max(1, number("max_sentences", config.max_sentences));
+  if (params.has("title_boost")) config.title_boost = params.get("title_boost") === "true";
+  const chunking = params.get("chunking");
+  if (chunking === "article" || chunking === "paragraph") config.chunking = chunking;
+  else if (chunking !== null) throw new Error("demo reference: chunking must be article or paragraph");
+  return config;
+}
+
+export function runDemo(config: DemoConfig): Run {
+  const ref = demoRef(config);
+  const cached = cache.get(ref);
+  if (cached) return cached;
+  const rows = goldenSet().map((item) => scoreRowLexical(answerQuestion(item.question, config, item.ground_truth).row));
+  const run = buildRun(rows, { run_id: ref, evaluator: "lexical", label: "nimbus-demo", config: { ...config } });
+  cache.set(ref, run);
+  return run;
+}
+
+const DEFAULT_HOSTS = "localhost,127.0.0.1,raw.githubusercontent.com,gist.githubusercontent.com";
+
+/** Tools fetch URLs the model supplies, so only hosts on the allowlist are reachable. */
+export function assertAllowedUrl(value: string): URL {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error(`Not a URL: ${value}`);
+  }
+  const allowed = (process.env.RAG_DOCTOR_ALLOWED_HOSTS ?? DEFAULT_HOSTS).split(",").map((host) => host.trim().toLowerCase()).filter(Boolean);
+  const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) throw new Error("Only https URLs are supported (http is allowed for localhost).");
+  if (!allowed.includes("*") && !allowed.includes(url.hostname.toLowerCase())) {
+    throw new Error(`Host ${url.hostname} is not allowed. Add it to RAG_DOCTOR_ALLOWED_HOSTS (comma-separated) to permit it.`);
+  }
+  return url;
+}
+
+const MAX_BYTES = 5_000_000;
+
+export async function fetchText(value: string, signal?: AbortSignal): Promise<string> {
+  const url = assertAllowedUrl(value);
+  const response = await fetch(url, { signal: signal ?? AbortSignal.timeout(30_000), redirect: "error" });
+  if (!response.ok) throw new Error(`GET ${url.hostname}${url.pathname} returned HTTP ${response.status}`);
+  const text = await response.text();
+  if (text.length > MAX_BYTES) throw new Error(`File is larger than ${MAX_BYTES / 1e6} MB`);
+  return text;
+}
+
+const pick = (item: Record<string, unknown>, ...names: string[]): unknown => {
+  for (const name of names) if (item[name] != null) return item[name];
+  return undefined;
+};
+
+function toContexts(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map(String);
+  if (typeof value === "string" && value.trim()) {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) return parsed.map(String);
+    } catch {
+      /* a single plain-text context */
+    }
+    return [value];
+  }
+  return [];
+}
+
+export function toEvalRow(item: Record<string, unknown>): EvalRow {
+  const answer = pick(item, "answer", "response");
+  const truth = pick(item, "ground_truth", "reference");
+  const abstained = pick(item, "abstained", "escalated");
+  return {
+    question: String(pick(item, "question", "user_input") ?? ""),
+    answer: answer == null ? null : String(answer),
+    retrieved_contexts: toContexts(pick(item, "retrieved_contexts", "contexts")),
+    ground_truth: truth == null ? null : String(truth),
+    error: item.error == null ? null : String(item.error),
+    abstained: abstained === true || /^(1|true|yes|y)$/i.test(String(abstained ?? "")),
+    reference_contexts: toContexts(pick(item, "reference_contexts", "relevant_contexts")),
+  };
+}
+
+export type ParsedFile = { kind: "run"; run: Run } | { kind: "rows"; rows: EvalRow[] };
+
+/** A scored snapshot (JSON object with `rows[].metrics`), a JSON array of rows, or JSONL. */
+export function parseRunFile(text: string, ref: string): ParsedFile {
+  const trimmed = text.trim();
+  let items: unknown[];
+  if (trimmed.startsWith("{") && !trimmed.includes("\n{")) {
+    const payload = JSON.parse(trimmed) as Record<string, unknown>;
+    const rows = payload.rows;
+    if (!Array.isArray(rows)) throw new Error("JSON object has no `rows` array");
+    if (rows.some((row) => row?.metrics && Object.keys(row.metrics).length > 0)) {
+      const scored: RowScore[] = rows.map((row) => ({
+        question: String(row.question ?? ""),
+        answer: row.answer ?? null,
+        retrieved_contexts: toContexts(row.retrieved_contexts),
+        ground_truth: row.ground_truth ?? null,
+        metrics: Object.fromEntries(Object.entries(row.metrics ?? {}).map(([key, value]) => [key, Number(value)])),
+        error: row.error ?? null,
+      }));
+      const run = buildRun(scored, { run_id: ref, evaluator: String(payload.evaluator ?? "unknown"), label: (payload.label as string) ?? null });
+      return { kind: "run", run };
+    }
+    items = rows;
+  } else if (trimmed.startsWith("[")) {
+    items = JSON.parse(trimmed) as unknown[];
+  } else {
+    items = trimmed.split("\n").filter((line) => line.trim()).map((line, index) => {
+      try {
+        return JSON.parse(line);
+      } catch {
+        throw new Error(`Line ${index + 1} is not valid JSON`);
+      }
+    });
+  }
+  const rows = items.filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null).map(toEvalRow);
+  if (rows.length === 0) throw new Error("No rows found");
+  return { kind: "rows", rows };
+}
+
+/** Rows of a reference as pipeline output, without scores. */
+export function rowsOf(run: Run): EvalRow[] {
+  return run.rows.map((row) => ({ ...row }));
+}
+
+export async function resolveRun(ref: string, signal?: AbortSignal): Promise<Run> {
+  const key = ref.trim();
+  const cached = cache.get(key);
+  if (cached) return cached;
+  if (key.startsWith("sample:")) {
+    const sample = SAMPLES[key.slice("sample:".length)];
+    if (!sample) throw new Error(`Unknown sample. Available: ${SAMPLE_REFS.join(", ")}`);
+    const run = { ...sample, run_id: key };
+    cache.set(key, run);
+    return run;
+  }
+  if (key.startsWith("demo:")) return runDemo(parseDemoRef(key));
+  if (key.startsWith("judge:")) {
+    const { scoreRowsWithJudge } = await import("./judge.ts");
+    const inner = await resolveRun(key.slice("judge:".length), signal);
+    const run = buildRun(await scoreRowsWithJudge(rowsOf(inner), signal), { run_id: key, evaluator: "judge", label: inner.label, config: inner.config });
+    cache.set(key, run);
+    return run;
+  }
+  if (/^https?:\/\//.test(key)) {
+    const parsed = parseRunFile(await fetchText(key, signal), key);
+    const run = parsed.kind === "run" ? parsed.run : buildRun(parsed.rows.map(scoreRowLexical), { run_id: key, evaluator: "lexical" });
+    cache.set(key, run);
+    return run;
+  }
+  if (key.startsWith("run:")) throw new Error(`${key} is no longer in memory (the server restarted). Run the pipeline again.`);
+  throw new Error(`Unknown run reference "${ref}". Use sample:<name>, demo:<settings>, run:<id>, judge:<ref>, or an https URL.`);
+}
+
+export function summarize(run: Run) {
+  return { run: run.run_id, evaluator: run.evaluator, rows: run.rows.length, errors: run.error_count, means: run.means, ...(run.config ? { config: run.config } : {}) };
+}

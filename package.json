@@ -12,10 +12,11 @@
     "dev": "eve dev",
     "eval": "eve eval",
     "start": "eve start",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "test": "node --test test/*.test.ts"
   },
   "dependencies": {
-    "@vercel/connect": "2.7.0",
+    "@vercel/connect": "^2.9.6",
     "ai": "^7.0.172",
     "eve": "^1.5.0",
     "zod": "4.6.7"
@@ -26,6 +27,7 @@
   },
   "engines": {
     "node": "26.x"
-  }
-
+  },
+  "description": "An eve agent that finds why a RAG pipeline regressed, locates the failing step in the trace, and tests a fix.",
+  "license": "MIT"
 }
