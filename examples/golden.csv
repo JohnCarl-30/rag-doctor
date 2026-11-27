@@ -1,0 +1,6 @@
+question,ground_truth
+"Can event data cross Nimbus workspaces?","Event data never crosses workspaces."
+"Which plans include SSO?","SSO is available on Growth and Scale."
+"What is the write-key rate limit?","100 requests / second per write key."
+"What is the CSV export row cap?","CSV exports are capped at 500,000 rows per file."
+"How long does Starter keep raw events?","Starter keeps 30 days. Raw events older than the retention window are deleted on a nightly job around 03:00 UTC."
