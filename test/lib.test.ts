@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { compareRuns, pairRows, rowEvidence, triage, worstRowDrops } from "../agent/lib/compare.ts";
 import { answerQuestion, DEFAULT_CONFIG } from "../agent/lib/demo-rag.ts";
 import { scoresFromVerdict } from "../agent/lib/judge.ts";
 import { scoreRowLexical } from "../agent/lib/lexical.ts";
-import { assertAllowedUrl, demoRef, parseDemoRef, parseRunFile, pipelineOf, resolveRun, runDemo } from "../agent/lib/store.ts";
+import { assertAllowedUrl, demoRef, goldenOf, parseDemoRef, parseGolden, parseRunFile, pipelineOf, resolveRun, runDemo } from "../agent/lib/store.ts";
 import { analyzeTrace, parseTrace } from "../agent/lib/trace.ts";
 
 test("lexical scores reproduce the committed rag-eval-harness snapshot", async () => {
@@ -129,4 +130,39 @@ test("runs are attributed to the pipeline that produced them", () => {
   assert.equal(pipelineOf("judge:demo:top_k=1"), pipelineOf("demo:top_k=3"));
   assert.equal(pipelineOf("https://raw.githubusercontent.com/a/b/main/run.json"), "external");
   assert.equal(pipelineOf("run:abc1"), "external");
+});
+
+const example = (path: string) => readFileSync(new URL(`../examples/${path}`, import.meta.url), "utf8");
+
+test("committed example traces give the documented verdicts", () => {
+  for (const [file, stage] of [["healthy", "none"], ["retrieval-miss", "retrieval"], ["context-cut", "context_assembly"]] as const) {
+    const payload = JSON.parse(example(`traces/${file}.json`));
+    const report = analyzeTrace(parseTrace(payload), { groundTruth: payload.ground_truth });
+    assert.equal(report.verdict.stage, stage, file);
+    assert.equal(report.steps.length, 4, file);
+  }
+});
+
+test("golden sets parse from CSV, JSON and JSONL", () => {
+  const csv = parseGolden(example("golden.csv"));
+  assert.equal(csv.length, 5);
+  assert.deepEqual(csv[3], { question: "What is the CSV export row cap?", ground_truth: "CSV exports are capped at 500,000 rows per file." });
+  assert.deepEqual(parseGolden('question,reference\r\n"He said ""hi"", twice",\r\nplain,answer\r\n'), [
+    { question: 'He said "hi", twice', ground_truth: null },
+    { question: "plain", ground_truth: "answer" },
+  ]);
+  assert.deepEqual(parseGolden('[{"user_input":"q","reference":"g"}]'), [{ question: "q", ground_truth: "g" }]);
+  assert.deepEqual(parseGolden('{"question":"a"}\n{"question":"b","ground_truth":"c"}'), [{ question: "a", ground_truth: null }, { question: "b", ground_truth: "c" }]);
+  assert.throws(() => parseGolden("answer\nfoo"), /no rows/);
+});
+
+test("a demo run on a custom golden set keeps its own identity", () => {
+  const source = "https://raw.githubusercontent.com/a/b/main/golden.csv";
+  const rows = parseGolden(example("golden.csv"));
+  const run = runDemo(DEFAULT_CONFIG, { source, rows });
+  assert.equal(run.rows.length, 5);
+  assert.equal(goldenOf(run.run_id), source);
+  assert.deepEqual(parseDemoRef(run.run_id), DEFAULT_CONFIG);
+  assert.notEqual(pipelineOf(run.run_id), pipelineOf(demoRef(DEFAULT_CONFIG)));
+  assert.equal(goldenOf(demoRef(DEFAULT_CONFIG)), null);
 });

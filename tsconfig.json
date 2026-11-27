@@ -11,5 +11,5 @@
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true
   },
-  "include": ["test/**/*.ts", "agent/**/*.ts", "evals/**/*.ts"]
+  "include": ["test/**/*.ts", "scripts/**/*.ts", "agent/**/*.ts", "evals/**/*.ts"]
 }

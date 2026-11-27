@@ -1,0 +1,185 @@
+{
+  "ground_truth": "SSO is available on Growth and Scale.",
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "nimbus-demo-rag"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "rag-doctor.demo"
+          },
+          "spans": [
+            {
+              "traceId": "f8ecd3da5c729e542e40cd3783161829",
+              "spanId": "a11192cd999dc352",
+              "name": "rag.query",
+              "startTimeUnixNano": "1795805926409267303",
+              "endTimeUnixNano": "1795805926409469056",
+              "attributes": [
+                {
+                  "key": "openinference.span.kind",
+                  "value": {
+                    "stringValue": "CHAIN"
+                  }
+                },
+                {
+                  "key": "input.value",
+                  "value": {
+                    "stringValue": "Which plans include SSO?"
+                  }
+                },
+                {
+                  "key": "output.value",
+                  "value": {
+                    "stringValue": "Go to Settings → Security → SSO."
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "f8ecd3da5c729e542e40cd3783161829",
+              "spanId": "3cca2b9faac9a77a",
+              "parentSpanId": "a11192cd999dc352",
+              "name": "retrieve",
+              "startTimeUnixNano": "1795805926409294995",
+              "endTimeUnixNano": "1795805926409357061",
+              "attributes": [
+                {
+                  "key": "openinference.span.kind",
+                  "value": {
+                    "stringValue": "RETRIEVER"
+                  }
+                },
+                {
+                  "key": "input.value",
+                  "value": {
+                    "stringValue": "Which plans include SSO?"
+                  }
+                },
+                {
+                  "key": "retrieval.top_k",
+                  "value": {
+                    "intValue": 1
+                  }
+                },
+                {
+                  "key": "retrieval.documents.0.document.id",
+                  "value": {
+                    "stringValue": "kb-03#1"
+                  }
+                },
+                {
+                  "key": "retrieval.documents.0.document.score",
+                  "value": {
+                    "doubleValue": 4.5545
+                  }
+                },
+                {
+                  "key": "retrieval.documents.0.document.content",
+                  "value": {
+                    "stringValue": "Set up Google or Okta SSO\n\nGo to Settings → Security → SSO. Pick Google Workspace or Okta."
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "f8ecd3da5c729e542e40cd3783161829",
+              "spanId": "1def25bca73f4100",
+              "parentSpanId": "a11192cd999dc352",
+              "name": "build_prompt",
+              "startTimeUnixNano": "1795805926409368026",
+              "endTimeUnixNano": "1795805926409408739",
+              "attributes": [
+                {
+                  "key": "openinference.span.kind",
+                  "value": {
+                    "stringValue": "CHAIN"
+                  }
+                },
+                {
+                  "key": "input.value",
+                  "value": {
+                    "stringValue": "1 documents, 90 chars"
+                  }
+                },
+                {
+                  "key": "output.value",
+                  "value": {
+                    "stringValue": "90 chars"
+                  }
+                },
+                {
+                  "key": "rag.context.char_limit",
+                  "value": {
+                    "intValue": 0
+                  }
+                },
+                {
+                  "key": "rag.context.truncated",
+                  "value": {
+                    "boolValue": false
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "f8ecd3da5c729e542e40cd3783161829",
+              "spanId": "68cbea54dd9258a0",
+              "parentSpanId": "a11192cd999dc352",
+              "name": "generate",
+              "startTimeUnixNano": "1795805926409418976",
+              "endTimeUnixNano": "1795805926409465237",
+              "attributes": [
+                {
+                  "key": "openinference.span.kind",
+                  "value": {
+                    "stringValue": "LLM"
+                  }
+                },
+                {
+                  "key": "llm.model_name",
+                  "value": {
+                    "stringValue": "extractive-demo"
+                  }
+                },
+                {
+                  "key": "input.value",
+                  "value": {
+                    "stringValue": "Answer from the context only.\n\nContext:\nSet up Google or Okta SSO\n\nGo to Settings → Security → SSO. Pick Google Workspace or Okta.\n\nQuestion: Which plans include SSO?"
+                  }
+                },
+                {
+                  "key": "output.value",
+                  "value": {
+                    "stringValue": "Go to Settings → Security → SSO."
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

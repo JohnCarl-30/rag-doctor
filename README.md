@@ -81,9 +81,13 @@ The procedure the agent follows lives in a skill, [`agent/skills/diagnose-regres
 
 **Runs.** `evaluate_run` accepts an https URL to a rag-eval snapshot, a JSON array, or JSONL with `question`, `answer`, `retrieved_contexts` and optional `ground_truth` per row (the Ragas names `user_input`, `response`, `contexts` and `reference` also work).
 
-**Live endpoint.** `run_pipeline` with `url` POSTs `{"question": "...", "config": {...}}` for each golden question and expects `{"answer": "...", "retrieved_contexts": ["..."]}`. The settings the agent wants to test arrive in `config`. The golden set is currently the bundled Nimbus one.
+**Live endpoint.** `run_pipeline` with `url` POSTs `{"question": "...", "config": {...}}` for each golden question and expects `{"answer": "...", "retrieved_contexts": ["..."]}`. The settings the agent wants to test arrive in `config`.
+
+**Golden set.** `run_pipeline` with `golden` takes an https URL to your own questions: a JSON array, JSONL, or CSV with `question` and `ground_truth` columns, up to 200 rows. Without it, the 40 bundled Nimbus questions are used. Runs on different golden sets are not comparable, and `compare_runs` refuses to compare them.
 
 **Traces.** `inspect_trace` with `source` reads OTLP JSON (`resourceSpans`) or a list of spans that use [OpenInference](https://github.com/Arize-ai/openinference) attributes (`openinference.span.kind`, `retrieval.documents.N.document.content`, `input.value`, `output.value`) or the `gen_ai.*` conventions. Pass `ground_truth` to get a verdict.
+
+The [`examples/`](examples/) folder has a golden set and three recorded traces to try these paths with.
 
 Tools only fetch from hosts on an allowlist:
 
@@ -118,6 +122,7 @@ npm run eval
 ## Limits
 
 - Runs created from an HTTP endpoint (`run:<id>`) live in process memory. Sample and demo runs are recomputed from their reference, so they survive restarts.
+- The trace verdict looks for the sentence that carries the expected fact, word for word, in the model input. A pipeline that rewrites or summarises its context before the model call will be reported as `context_assembly` even when the fact survived.
 - Only demo runs keep traces. For your own pipeline, export the trace from your tracing backend.
 - The demo generator is extractive, so its faithfulness is always near 1. Use it to study retrieval and context assembly, not hallucination.
 
