@@ -62,7 +62,9 @@ npm run dev:web
 
 Then open http://localhost:3000. The same command starts the agent, so you do not need `npx eve dev` as well.
 
-In production, browser requests are rejected until you add an auth check in [`agent/channels/eve.ts`](agent/channels/eve.ts); see eve's [authentication guide](https://eve.dev/docs/guides/auth-and-route-protection). For a public demo, `none()` from `eve/channels/auth` admits everyone.
+In production, browser requests are rejected until you set `RAG_DOCTOR_WEB_PASSWORD` on the deployment. The pages then ask for a shared login (username `demo`, that password) before they load, and the agent checks the same login on every chat request. For other schemes, see [`agent/channels/eve.ts`](agent/channels/eve.ts) and eve's [authentication guide](https://eve.dev/docs/guides/auth-and-route-protection).
+
+On Vercel, set the project's Build Command to `npm run build:web` and its Output Directory to `apps/web/.next`, then run `npx eve deploy`.
 
 ## Use it from Slack
 
@@ -112,6 +114,7 @@ Tools only fetch from hosts on an allowlist:
 | `RAG_DOCTOR_ALLOWED_HOSTS` | `localhost,127.0.0.1,raw.githubusercontent.com,gist.githubusercontent.com` | Comma-separated hosts the tools may fetch. `*` allows any. |
 | `RAG_DOCTOR_SUT_TOKEN` | unset | Sent as a bearer token to your pipeline endpoint. |
 | `ANTHROPIC_API_KEY` | required | Used by the agent and by the `judge` evaluator. |
+| `RAG_DOCTOR_WEB_PASSWORD` | unset | Shared password for the deployed web chat (username `demo`). Unset keeps the deployed page closed. |
 | `RAG_DOCTOR_JUDGE_MODEL` | eve's Anthropic default | Model for the `judge` evaluator: a bare Anthropic model id, or `provider/model` to route through Vercel AI Gateway. |
 
 ## Evaluators
