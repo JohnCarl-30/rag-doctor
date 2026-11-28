@@ -157,12 +157,14 @@ export async function answer(question: string, config: DocsRagConfig) {
     const [{ generateText }, { anthropic }] = await Promise.all([import("ai"), import("eve/models/anthropic")]);
     const modelName = process.env.DOCS_RAG_MODEL ?? "claude-haiku-5-5";
     set("llm.model_name", modelName);
-    const result = await generateText({ model: anthropic(modelName), system, prompt, maxOutputTokens: 300 });
-    set("output.value", result.text);
+    const result = await generateText({ model: anthropic(modelName), system, prompt, maxOutputTokens: 1024 });
+    // A model can spend its whole budget before writing anything. Treat that as declining to answer.
+    const text = result.text.trim() || "I don't know.";
+    set("output.value", text);
     if (result.usage.inputTokens != null) set("llm.token_count.prompt", result.usage.inputTokens);
     if (result.usage.outputTokens != null) set("llm.token_count.completion", result.usage.outputTokens);
     set("llm.finish_reason", String(result.finishReason));
-    return result.text.trim();
+    return text;
   });
 
   spans.unshift({ traceId, spanId: rootId, name: "docs_rag.query", startTimeUnixNano: rootStart, endTimeUnixNano: now(), attributes: [attribute("openinference.span.kind", "CHAIN"), attribute("input.value", question), attribute("output.value", generated)], status: { code: 1 } });

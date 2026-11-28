@@ -4,7 +4,7 @@ import { DEFAULT_CONFIG } from "#lib/demo-rag.ts";
 import { buildRun, scoreRowLexical } from "#lib/lexical.ts";
 import { storeRun } from "#lib/run-state.ts";
 import { analyzeTrace, parseTrace } from "#lib/trace.ts";
-import { assertAllowedUrl, loadGolden, newRunId, resolveRun, runDemo, summarize, toEvalRow } from "#lib/store.ts";
+import { assertAllowedUrl, loadGolden, shortUrl, newRunId, resolveRun, runDemo, summarize, toEvalRow } from "#lib/store.ts";
 import type { EvalRow } from "#lib/types.ts";
 
 export default defineTool({
@@ -23,7 +23,12 @@ export default defineTool({
     golden: z.string().optional().describe("https URL of your own golden set: a JSON array, JSONL, or CSV with `question` and `ground_truth` columns. Omit for the 40 bundled Nimbus questions. Use the same golden set for every run you compare."),
     evaluator: z.enum(["lexical", "judge"]).default("lexical").describe("lexical = keyless token overlap; judge = LLM judge with Ragas-style metrics (slower, costs tokens)."),
   }),
-  label: { start: (input) => (input.url ? `Run pipeline at ${input.url}` : `Run demo pipeline (${Object.entries(input).filter(([key]) => key !== "evaluator").map(([key, value]) => `${key}=${value}`).join(", ") || "defaults"})`) },
+  label: {
+    start: ({ url, evaluator: _evaluator, golden: _golden, ...settings }) => {
+      const changed = Object.entries(settings).map(([key, value]) => `${key}=${value}`).join(", ") || "defaults";
+      return url ? `Run pipeline at ${shortUrl(url)} (${changed})` : `Run demo pipeline (${changed})`;
+    },
+  },
   async execute({ url, evaluator, golden, ...overrides }, ctx) {
     const questions = await loadGolden(golden, ctx.abortSignal);
     const settings = Object.fromEntries(Object.entries(overrides).filter(([, value]) => value !== undefined));
@@ -71,7 +76,7 @@ export default defineTool({
         label: endpoint.hostname,
         config: { ...settings, endpoint: `${endpoint.origin}${endpoint.pathname}`, ...(golden ? { golden } : {}), traces: traces.filter(Boolean).length },
       });
-      storeRun(run, traces);
+      run.config = { ...run.config, kept_in: storeRun(run, traces) };
       ref = run.run_id;
     }
     if (evaluator === "judge") ref = `judge:${ref}`;

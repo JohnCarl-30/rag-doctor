@@ -174,6 +174,21 @@ test("activity labels name a run by what differs from the defaults", () => {
   assert.equal(describeRef("sample:nimbus-weak"), "sample:nimbus-weak");
   assert.equal(describeRef("https://raw.githubusercontent.com/a/b/main/run.jsonl"), "run.jsonl");
   assert.equal(describeRef("demo:top_k=many"), "demo run");
+  assert.equal(describeRef("run:unknown"), "run:unknown");
+});
+
+test("endpoint runs are kept, found again and named by their settings", async () => {
+  const { storeRun, storedRun, storedTrace } = await import("../agent/lib/run-state.ts");
+  const run = { run_id: "run:test1", evaluator: "lexical", means: { mrr: 1 }, error_count: 0, rows: [], config: { top_k: 1, endpoint: "https://example.test/rag", traces: 1 } };
+  // Outside an eve session the run is only kept in this process.
+  assert.equal(storeRun(run, [{ verdict: { stage: "retrieval" } }]), "process");
+  assert.equal(storedRun("run:test1")?.means.mrr, 1);
+  assert.deepEqual(storedTrace("run:test1", 0), { verdict: { stage: "retrieval" } });
+  assert.equal(storedTrace("run:test1", 5), null);
+  assert.equal((await resolveRun("run:test1")).run_id, "run:test1");
+  assert.equal(describeRef("run:test1"), "pipeline run (top_k=1)");
+  assert.match(pipelineOf("run:test1"), /example\.test\/rag/);
+  await assert.rejects(resolveRun("run:missing"), /not found/);
 });
 
 test("the example docs pipeline answers its golden set and returns readable traces", async () => {

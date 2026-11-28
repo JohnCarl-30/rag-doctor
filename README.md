@@ -155,7 +155,7 @@ The agent itself has been run end to end on `claude-sonnet-5` in the web chat an
 
 ## Limits
 
-- Runs created from an HTTP endpoint (`run:<id>`) are kept per conversation, the last four of them, with passages clipped to 3,000 characters. Sample and demo runs are recomputed from their reference.
+- Runs created from an HTTP endpoint (`run:<id>`) are kept per conversation, the last eight of them, with passages clipped to 3,000 characters. Sample and demo runs are recomputed from their reference.
 - The trace verdict looks for the sentence that carries the expected fact, word for word, in the model input. A pipeline that rewrites or summarises its context before the model call will be reported as `context_assembly` even when the fact survived.
 - Traces exist for demo runs and for endpoint runs whose endpoint returns them. For anything else, export the trace from your tracing backend and pass its URL.
 - The demo generator is extractive, so its faithfulness is always near 1. Use it to study retrieval and context assembly, not hallucination.

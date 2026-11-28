@@ -12,7 +12,8 @@ interface Stored {
   traces: (unknown | null)[];
 }
 
-const KEEP = 4;
+// A baseline, a head and the skill's four reruns, with room to spare.
+const KEEP = 8;
 const state = defineState<Record<string, Stored>>("rag-doctor.runs", () => ({}));
 const memory = new Map<string, Stored>();
 
@@ -25,7 +26,8 @@ function read(): Record<string, Stored> {
   }
 }
 
-export function storeRun(run: Run, traces: (unknown | null)[]): void {
+/** Returns where the run was kept: the session's durable state, or only this process. */
+export function storeRun(run: Run, traces: (unknown | null)[]): "session" | "process" {
   const entry: Stored = { run, traces };
   memory.set(run.run_id, entry);
   try {
@@ -35,8 +37,9 @@ export function storeRun(run: Run, traces: (unknown | null)[]): void {
       for (const id of Object.keys(next).slice(0, Math.max(0, Object.keys(next).length - KEEP))) delete next[id];
       return next;
     });
+    return "session";
   } catch {
-    /* no session: memory only */
+    return "process";
   }
 }
 

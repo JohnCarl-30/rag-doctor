@@ -312,6 +312,18 @@ export function pipelineOf(ref: string): string {
   return "external";
 }
 
+/** Host and path of a URL, for activity labels. */
+export function shortUrl(value: string): string {
+  try {
+    const url = new URL(value);
+    return `${url.host}${url.pathname}`;
+  } catch {
+    return value;
+  }
+}
+
+const NOT_SETTINGS = new Set(["endpoint", "golden", "traces", "kept_in"]);
+
 /** A short name for a run reference, for activity labels: only the demo settings that differ from the defaults. */
 export function describeRef(ref: string): string {
   const key = ref.trim();
@@ -327,6 +339,17 @@ export function describeRef(ref: string): string {
       name = `demo (${changed.join(", ") || "defaults"}${goldenOf(base) ? ", own golden set" : ""})`;
     } catch {
       name = "demo run";
+    }
+  } else if (base.startsWith("run:")) {
+    // Endpoint runs are named by the settings they were made with, when still known.
+    try {
+      const config = storedRun(base)?.config;
+      if (config) {
+        const settings = Object.entries(config).filter(([key]) => !NOT_SETTINGS.has(key)).map(([key, value]) => `${key}=${value}`);
+        name = `pipeline run (${settings.join(", ") || "defaults"})`;
+      }
+    } catch {
+      /* keep the reference */
     }
   } else if (/^https?:\/\//.test(base)) {
     name = base.split("/").pop() || base;
