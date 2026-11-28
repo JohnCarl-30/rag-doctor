@@ -1,0 +1,79 @@
+Rag Doctor
+New chat
+
+Our demo pipeline got worse after a deploy. The new settings are chunking=paragraph and top_k=1; before it ran on the defaults. Find the cause and test a fix.
+
+Worked for 3s
+6 steps
+Loaded skill diagnose-regression
+Thought
+Run demo pipeline (defaults)
+Run demo pipeline (top_k=1, chunking=paragraph)
+Thought
+Compare demo (top_k=1, chunking=paragraph) against demo (defaults)
+
+Gate failed on both retrieval (context_recall, mrr, recall_at_k) and generation (answer_relevancy). Let me pull row details and traces for a few of the worst rows.
+
+Worked for 13s
+8 steps
+Read row 9
+Read row 13
+Read row 20
+Inspect trace of row 9 in demo (top_k=1, chunking=paragraph)
+Inspect trace of row 20 in demo (top_k=1, chunking=paragraph)
+Inspect trace of row 13 in demo (top_k=1, chunking=paragraph)
+Thought
+Thought
+
+Both changes (chunking=paragraph, top_k=1) differ from baseline. Let's test each revert separately.
+
+Worked for 14s
+5 steps
+Run demo pipeline (top_k=3, chunking=paragraph)
+Run demo pipeline (top_k=1, chunking=article)
+Compare demo (chunking=paragraph) against demo (defaults)
+Compare demo (top_k=1) against demo (defaults)
+Thought
+Cause
+
+Retrieval regression from chunking=paragraph. Splitting articles into paragraph-sized chunks fragments each fact across pieces, and the retriever's top-ranked paragraph for a query is often the wrong one — missing the specific number/fact needed. top_k=1 made this worse by leaving no second chance to pull in the right paragraph, but reverting top_k alone to 3 still failed the gate; reverting chunking alone back to article passed. Chunking is the dominant cause.
+
+Gate: baseline vs. deployed head
+Metric	Stage	Baseline (article, top_k=3)	Head (paragraph, top_k=1)	Δ
+context_recall	retrieval	0.895	0.759	-0.136
+mrr	retrieval	0.875	0.700	-0.175
+recall_at_k	retrieval	0.900	0.700	-0.200
+answer_relevancy	generation	0.686	0.620	-0.065
+context_precision	retrieval	0.058	0.360	+0.302 (up, due to smaller noisy chunks)
+faithfulness	generation	1.00	1.00	0
+
+compare_runs gate: failed (threshold 0.05), both retrieval and generation stages flagged.
+
+Evidence rows
+Row 9, "What is the Growth plan event quota?" — head retrieved only the "Data retention windows" paragraph instead of the billing paragraph with the quota numbers; mrr 1→0, recall_at_k 1→0, answer became about plan downgrades, not quota.
+Row 13, "Which plans include SSO?" — head retrieved a two-sentence fragment of the SSO setup paragraph (how to turn it on) instead of any paragraph naming which plans include SSO; context_recall 0.75→0.25, mrr 0.5→0, head answer: "Go to Settings → Security → SSO." (no plan names).
+Row 20, "What is the write-key rate limit?" — head retrieved only the first paragraph of "API keys and rate limits," losing the paragraph with "100 requests / second"; mrr 1→0, recall_at_k 1→0.
+Failing step
+
+inspect_trace on all three rows above returned verdict retrieval ("None of the 1 retrieved documents contains the expected fact, so the model never saw it") — 3/3 majority, unanimous.
+
+Fix tested (one change at a time from the head's settings)
+Rerun	Config	Gate vs. baseline
+Revert top_k → 3, keep chunking=paragraph	top_k=3, chunking=paragraph	Still fails — mrr 0.875→0.746 (-0.129), recall_at_k 0.9→0.825 (-0.075)
+Revert chunking → article, keep top_k=1	top_k=1, chunking=article	Passes — see below
+
+Passing fix, before/after vs. baseline:
+
+Metric	Baseline	Fix (top_k=1, chunking=article)	Δ
+context_recall	0.895	0.848	-0.046
+mrr	0.875	0.850	-0.025
+recall_at_k	0.900	0.850	-0.050
+answer_relevancy	0.686	0.674	-0.012
+faithfulness	1.00	1.00	0
+
+This passes compare_runs (threshold 0.05), but it's fragile: recall_at_k's delta (-0.050) sits exactly at the 0.05 threshold, and context_recall (-0.046) is only 0.004 away from failing. I'd watch these two on any further change.
+
+Open / untested
+I did not test reverting top_k all the way to 3 while keeping chunking=article (that would reproduce the exact original baseline — a rollback, not a diagnostic fix, so I skipped it per the rule against comparing baseline to itself).
+title_boost, context_char_limit, and max_sentences were never changed in the deploy, so they weren't implicated and weren't retested.
+All scoring here used the lexical evaluator (token overlap), which is blind to paraphrase — e.g., row 13's head answer is topically relevant but names no plans, which lexical scoring may not fully penalize. If you want a stricter read, I can rerun with the judge evaluator.
