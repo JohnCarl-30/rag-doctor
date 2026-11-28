@@ -6,9 +6,9 @@
 
 An agent built with [eve](https://eve.dev) for the eve Builder Challenge. It runs in a [web chat](#web-chat), in [Slack](#use-it-from-slack) and in the terminal. A deployed copy is at [rag-doctor-ten.vercel.app](https://rag-doctor-ten.vercel.app), behind a shared login.
 
-![Rag Doctor investigating a regression in the web chat: it loads its diagnosis skill, runs the pipeline twice, compares the runs, reads rows and inspects traces](docs/screenshots/web-chat-steps.png)
+![Rag Doctor diagnosing a live RAG service in the web chat: it runs the pipeline with the old and the new settings, compares the runs, reads three rows and inspects their traces](docs/screenshots/web-chat-live-pipeline.png)
 
-![The reply: the cause in one paragraph, then a table of each metric before and after](docs/screenshots/web-chat-reply.png)
+![A reply from the built-in demo: the cause in one paragraph, then a table of each metric before and after](docs/screenshots/web-chat-reply.png)
 
 Give it a baseline run and a worse run of a retrieval-augmented generation (RAG) pipeline and it works the problem the way an engineer would:
 
