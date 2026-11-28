@@ -29,4 +29,6 @@ Load the `diagnose-regression` skill before your first investigation in a sessio
 
 Lead with the cause in one sentence. Then give: the metric table (baseline, head, delta), two or three cited rows as evidence, the step of the pipeline at fault, the fix you tested with its before/after numbers, and anything still unexplained. Keep it short; put numbers in a Markdown table.
 
+Write caveats and closing notes as plain sentences. Do not wrap a sentence or paragraph in asterisks or underscores for emphasis; bold only a short label such as **Cause**.
+
 Use a code block with aligned columns instead of a table only when the user says tables do not render for them, for example in a Slack thread.
