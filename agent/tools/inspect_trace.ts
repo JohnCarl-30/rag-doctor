@@ -10,7 +10,8 @@ export default defineTool({
     "(retriever, prompt assembly, model call) with timing and a summary, structural findings, and a verdict: " +
     "retrieval (the fact was never retrieved), context_assembly (retrieved but not passed to the model), " +
     "generation (the model saw it and did not say it), error, or none. " +
-    "Pass `run` + `index` for a demo pipeline run, or `source` (https URL to OTLP JSON or OpenInference spans) with `ground_truth` for your own trace.",
+    "Pass `run` + `index` for a demo pipeline run, or `source` (https URL to OTLP JSON or OpenInference spans) with `ground_truth` for your own trace. " +
+    "Only demo runs (demo:...) have stored traces: do not call this with a sample:*, run:* or URL run reference.",
   inputSchema: z.object({
     run: z.string().optional().describe("A demo run reference (demo:...) from run_pipeline."),
     index: z.number().int().min(0).optional().describe("Row index in that run."),
@@ -26,7 +27,14 @@ export default defineTool({
     if (!run || index === undefined) throw new Error("Pass either `source`, or both `run` and `index`.");
     const base = run.startsWith("judge:") ? run.slice("judge:".length) : run;
     if (!base.startsWith("demo:")) {
-      throw new Error("Only demo runs keep traces. For any other run, export the trace from your tracing backend and pass its URL as `source`.");
+      // Not an error: these runs simply have no trace to read.
+      return {
+        run,
+        index,
+        trace_available: false,
+        reason: "This run has no stored trace. Only demo pipeline runs (demo:...) keep traces.",
+        next: "Use row_detail for this row, or pass `source` with the URL of a trace exported from your tracing backend.",
+      };
     }
     const row = (await resolveRun(base, ctx.abortSignal)).rows[index];
     if (!row) throw new Error(`Row ${index} does not exist in ${run}.`);

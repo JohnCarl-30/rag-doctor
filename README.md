@@ -1,12 +1,16 @@
 # Rag Doctor
 
+[![CI](https://github.com/JohnCarl-30/rag-doctor/actions/workflows/ci.yml/badge.svg)](https://github.com/JohnCarl-30/rag-doctor/actions/workflows/ci.yml)
+
 **Your RAG got worse. Rag Doctor finds out why, shows the step that broke, and tests the fix.**
+
+An agent built with [eve](https://eve.dev) for the eve Builder Challenge. It runs in a [web chat](#web-chat), in [Slack](#use-it-from-slack) and in the terminal. A deployed copy is at [rag-doctor-ten.vercel.app](https://rag-doctor-ten.vercel.app), behind a shared login.
 
 ![Rag Doctor investigating a regression in the web chat: it loads its diagnosis skill, runs the pipeline twice, compares the runs, reads rows and inspects traces](docs/screenshots/web-chat-steps.png)
 
 ![The reply: the cause in one paragraph, then a table of each metric before and after](docs/screenshots/web-chat-reply.png)
 
-Rag Doctor is an agent built with [eve](https://eve.dev). Give it a baseline run and a worse run of a retrieval-augmented generation (RAG) pipeline and it works the problem the way an engineer would:
+Give it a baseline run and a worse run of a retrieval-augmented generation (RAG) pipeline and it works the problem the way an engineer would:
 
 1. **Gate.** Compares the two runs metric by metric and sorts each failing metric into a pipeline stage (retrieval or generation).
 2. **Evidence.** Reads the questions that dropped most: expected answer, both answers, and the contexts the new run lost or gained.
@@ -50,7 +54,8 @@ Other prompts:
 
 - `Why did sample:nimbus-weak get worse than sample:nimbus-baseline?` uses two frozen snapshots from [rag-eval-harness](https://github.com/JohnCarl-30/rag-eval-harness).
 - `Someone set context_char_limit to 250. What did it break?` produces a failure after retrieval, in prompt assembly.
-- `Score https://raw.githubusercontent.com/<you>/<repo>/main/run.jsonl and show the worst rows.`
+- `Run the demo pipeline on the golden set at https://raw.githubusercontent.com/JohnCarl-30/rag-doctor/main/examples/golden.csv with the defaults and with top_k=1, and compare them.` uses your own questions; see [`examples/`](examples/).
+- `Inspect the trace at https://raw.githubusercontent.com/JohnCarl-30/rag-doctor/main/examples/traces/context-cut.json. The expected answer is "Event data never crosses workspaces."` reads a recorded trace.
 
 ## Web chat
 
@@ -62,7 +67,7 @@ npm run dev:web
 
 Then open http://localhost:3000. The same command starts the agent, so you do not need `npx eve dev` as well.
 
-In production, browser requests are rejected until you set `RAG_DOCTOR_WEB_PASSWORD` on the deployment. The pages then ask for a shared login (username `demo`, that password) before they load, and the agent checks the same login on every chat request. For other schemes, see [`agent/channels/eve.ts`](agent/channels/eve.ts) and eve's [authentication guide](https://eve.dev/docs/guides/auth-and-route-protection).
+In production, browser requests are rejected until you set `RAG_DOCTOR_WEB_PASSWORD` on the deployment. The pages then ask for a shared login (username `demo`, that password) before they load and remember it in an HttpOnly cookie, and the agent checks the cookie or the login on every chat request. For other schemes, see [`agent/channels/eve.ts`](agent/channels/eve.ts) and eve's [authentication guide](https://eve.dev/docs/guides/auth-and-route-protection).
 
 On Vercel, set the project's Build Command to `npm run build:web` and its Output Directory to `apps/web/.next`, then run `npx eve deploy`.
 
@@ -79,6 +84,10 @@ npx eve add channel/slack --overwrite
 Choose **Set up Vercel Connect**, approve the Slack app in the browser page it opens, and redeploy with `npx eve deploy`. Then invite the bot to a channel and mention it:
 
 > @rag-doctor why did sample:nimbus-weak get worse than sample:nimbus-baseline?
+
+Replies arrive in the thread, with tables rendered as Slack tables:
+
+![Part of a Rag Doctor reply in a Slack thread: a metric table, then the open questions](docs/screenshots/slack-thread.png)
 
 To run without Vercel, choose **Use portable credentials** in the same command instead. The channel then reads `SLACK_BOT_TOKEN` and `SLACK_SIGNING_SECRET`, and you create the Slack app yourself; see the [eve Slack docs](https://eve.dev/docs/channels/slack).
 
@@ -106,7 +115,14 @@ The procedure the agent follows lives in a skill, [`agent/skills/diagnose-regres
 
 The [`examples/`](examples/) folder has a golden set and three recorded traces to try these paths with.
 
-Tools only fetch from hosts on an allowlist:
+## Evaluators
+
+- **lexical** (default): token overlap. Free, instant and deterministic, but blind to paraphrase. It is a port of the `lexical` evaluator in rag-eval-harness, and a test checks that it reproduces that project's committed scores exactly.
+- **judge**: one structured LLM call per row, on the same Anthropic key as the agent. The judge and the agent are then the same model family, which is a weaker independent check than a second vendor; set `RAG_DOCTOR_JUDGE_MODEL` to change it. Faithfulness, context recall and context precision follow the Ragas formulas. Answer relevancy uses a rubric where Ragas uses embeddings, so that one number is not comparable with Ragas output.
+
+## Configuration
+
+Environment variables, all optional except the API key. Tools only fetch from hosts on the allowlist.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -115,11 +131,6 @@ Tools only fetch from hosts on an allowlist:
 | `ANTHROPIC_API_KEY` | required | Used by the agent and by the `judge` evaluator. |
 | `RAG_DOCTOR_WEB_PASSWORD` | unset | Shared password for the deployed web chat (username `demo`). Unset keeps the deployed page closed. |
 | `RAG_DOCTOR_JUDGE_MODEL` | eve's Anthropic default | Model for the `judge` evaluator: a bare Anthropic model id, or `provider/model` to route through Vercel AI Gateway. |
-
-## Evaluators
-
-- **lexical** (default): token overlap. Free, instant and deterministic, but blind to paraphrase. It is a port of the `lexical` evaluator in rag-eval-harness, and a test checks that it reproduces that project's committed scores exactly.
-- **judge**: one structured LLM call per row, on the same Anthropic key as the agent. The judge and the agent are then the same model family, which is a weaker independent check than a second vendor; set `RAG_DOCTOR_JUDGE_MODEL` to change it. Faithfulness, context recall and context precision follow the Ragas formulas. Answer relevancy uses a rubric where Ragas uses embeddings, so that one number is not comparable with Ragas output.
 
 ## Develop
 
@@ -135,7 +146,9 @@ npm run typecheck
 npm run eval
 ```
 
-`npm test` runs the unit tests for scoring, comparison, trace analysis and parsing; they need no key. `npm run eval` runs three eve evals in `evals/` against a real model.
+`npm test` runs the unit tests for scoring, comparison, trace analysis and parsing; they need no key, and CI runs them with the type-check on every push. `npm run eval` runs three eve evals in `evals/` against a real model; they are written but have not been run yet.
+
+The agent itself has been run end to end on `claude-sonnet-5` in the web chat and in Slack, with the lexical and the judge evaluators. Loading runs or traces from a URL, a custom golden set, and a pipeline behind your own HTTP endpoint are covered by unit tests only.
 
 ## Limits
 

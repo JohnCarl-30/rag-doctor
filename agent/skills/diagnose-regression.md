@@ -29,7 +29,9 @@ For each failing stage take the two or three rows `compare_runs` lists and call 
 
 ## 3. Locate the failing step in the trace
 
-Call `inspect_trace` on the same rows of the head run. The verdict follows the expected fact through the pipeline:
+Only demo pipeline runs (`demo:...`) have traces. For `sample:*` snapshots, `run:*` runs and run files, skip this step, say that no trace is available, and rely on step 2.
+
+For a demo head run, call `inspect_trace` on the same rows. The verdict follows the expected fact through the pipeline:
 
 - `retrieval`: the fact was never retrieved. Look at `top_k`, ranking and chunking.
 - `context_assembly`: retrieved, but missing from the model input. Look at truncation limits and prompt building.
