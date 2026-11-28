@@ -36,7 +36,13 @@ import { WEB_CHAT_AGENT } from "@/app/eve-agent";
 
 const AGENT_NAME = "Rag Doctor";
 const TAGLINE = "Finds why your RAG got worse, shows the step that broke, and tests the fix.";
-const STARTERS = [
+const GOLDEN_URL = "https://raw.githubusercontent.com/JohnCarl-30/rag-doctor/main/examples/docs-rag/golden.csv";
+const STARTERS: readonly { label: string; prompt: string | ((origin: string) => string) }[] = [
+  {
+    label: "Diagnose a live pipeline",
+    prompt: (origin) =>
+      `Our docs assistant at ${origin}/api/docs-rag got worse after a deploy. It answers questions about the eve docs. The deploy set top_k=1 and chunking=paragraph; before that it ran with top_k=4 and chunking=article. Use the golden set at ${GOLDEN_URL}. Find the cause and test a fix.`,
+  },
   {
     label: "Diagnose a bad deploy",
     prompt:
@@ -50,7 +56,7 @@ const STARTERS = [
     label: "Compare two saved runs",
     prompt: "Why did sample:nimbus-weak get worse than sample:nimbus-baseline?",
   },
-] as const;
+];
 
 export function AgentChat({
   sessionId,
@@ -250,9 +256,13 @@ export function AgentChat({
               <Button
                 disabled={isResuming}
                 key={starter.label}
-                onClick={() => void handleSubmit({ files: [], text: starter.prompt })}
+                onClick={() =>
+                  void handleSubmit({
+                    files: [],
+                    text: typeof starter.prompt === "string" ? starter.prompt : starter.prompt(window.location.origin),
+                  })
+                }
                 size="sm"
-                title={starter.prompt}
                 type="button"
                 variant="outline"
               >

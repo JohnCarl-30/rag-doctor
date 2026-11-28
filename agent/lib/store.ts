@@ -2,6 +2,7 @@ import baselineSample from "./data/baseline.json" with { type: "json" };
 import weakSample from "./data/weak.json" with { type: "json" };
 import { answerQuestion, DEFAULT_CONFIG, type DemoConfig } from "./demo-rag.ts";
 import { buildRun, scoreRowLexical } from "./lexical.ts";
+import { storedRun } from "./run-state.ts";
 import type { EvalRow, RowScore, Run } from "./types.ts";
 
 /**
@@ -22,11 +23,6 @@ export const SAMPLE_REFS = Object.keys(SAMPLES).map((name) => `sample:${name}`);
 
 const cache = new Map<string, Run>();
 let counter = 0;
-
-export function saveRun(run: Run): string {
-  cache.set(run.run_id, run);
-  return run.run_id;
-}
 
 export function newRunId(): string {
   counter += 1;
@@ -166,6 +162,8 @@ export function assertAllowedUrl(value: string): URL {
     throw new Error(`Not a URL: ${value}`);
   }
   const allowed = (process.env.RAG_DOCTOR_ALLOWED_HOSTS ?? DEFAULT_HOSTS).split(",").map((host) => host.trim().toLowerCase()).filter(Boolean);
+  // A deployment may always call its own address, where the example pipeline lives.
+  for (const own of [process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_URL]) if (own) allowed.push(own.toLowerCase());
   const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
   if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) throw new Error("Only https URLs are supported (http is allowed for localhost).");
   if (!allowed.includes("*") && !allowed.includes(url.hostname.toLowerCase())) {
@@ -291,7 +289,11 @@ export async function resolveRun(ref: string, signal?: AbortSignal): Promise<Run
     cache.set(key, run);
     return run;
   }
-  if (key.startsWith("run:")) throw new Error(`${key} is no longer in memory (the server restarted). Run the pipeline again.`);
+  if (key.startsWith("run:")) {
+    const stored = storedRun(key);
+    if (stored) return stored;
+    throw new Error(`${key} was not found in this conversation. Run the pipeline again.`);
+  }
   throw new Error(`Unknown run reference "${ref}". Use sample:<name>, demo:<settings>, run:<id>, judge:<ref>, or an https URL.`);
 }
 
@@ -302,6 +304,10 @@ export function pipelineOf(ref: string): string {
   if (key.startsWith("demo:")) {
     const golden = goldenOf(key);
     return golden ? `the demo pipeline on the golden set at ${golden}` : "the demo pipeline (demo:*)";
+  }
+  if (key.startsWith("run:")) {
+    const config = storedRun(key)?.config;
+    if (config?.endpoint) return `the pipeline at ${config.endpoint} on ${config.golden ? `the golden set at ${config.golden}` : "the bundled golden set"}`;
   }
   return "external";
 }

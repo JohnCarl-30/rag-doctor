@@ -28,7 +28,8 @@ export async function proxy(request: NextRequest) {
     const expected = await cookieValue(password);
     const hasCookie = request.cookies.get(COOKIE)?.value === expected;
 
-    if (request.nextUrl.pathname.startsWith("/eve/")) return NextResponse.next();
+    // The example pipeline is called by the agent, not a browser; it checks its own token.
+    if (request.nextUrl.pathname.startsWith("/eve/") || request.nextUrl.pathname === "/api/docs-rag") return NextResponse.next();
 
     if (!hasCookie && request.headers.get("authorization") !== basic) {
       return new NextResponse("Sign in to use Rag Doctor.", {

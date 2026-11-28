@@ -107,7 +107,9 @@ The procedure the agent follows lives in a skill, [`agent/skills/diagnose-regres
 
 **Runs.** `evaluate_run` accepts an https URL to a rag-eval snapshot, a JSON array, or JSONL with `question`, `answer`, `retrieved_contexts` and optional `ground_truth` per row (the Ragas names `user_input`, `response`, `contexts` and `reference` also work).
 
-**Live endpoint.** `run_pipeline` with `url` POSTs `{"question": "...", "config": {...}}` for each golden question and expects `{"answer": "...", "retrieved_contexts": ["..."]}`. The settings the agent wants to test arrive in `config`.
+**Live endpoint.** `run_pipeline` with `url` POSTs `{"question": "...", "config": {...}}` for each golden question and expects `{"answer": "...", "retrieved_contexts": ["..."]}`. The settings the agent wants to test arrive in `config`. If the reply also carries `trace` (OTLP JSON for that question), `inspect_trace` works on the run. Runs and trace verdicts are kept in the session's durable state, so they survive restarts and serverless hosts.
+
+A working example ships with the web app: an assistant over the eve documentation at `/api/docs-rag`, with BM25 retrieval and a Claude model writing the answers. The **Diagnose a live pipeline** button in the web chat runs Rag Doctor against it; see [`examples/`](examples/README.md#a-live-pipeline-the-eve-docs-assistant).
 
 **Golden set.** `run_pipeline` with `golden` takes an https URL to your own questions: a JSON array, JSONL, or CSV with `question` and `ground_truth` columns, up to 200 rows. Without it, the 40 bundled Nimbus questions are used. Runs on different golden sets are not comparable, and `compare_runs` refuses to compare them.
 
@@ -127,7 +129,8 @@ Environment variables, all optional except the API key. Tools only fetch from ho
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `RAG_DOCTOR_ALLOWED_HOSTS` | `localhost,127.0.0.1,raw.githubusercontent.com,gist.githubusercontent.com` | Comma-separated hosts the tools may fetch. `*` allows any. |
-| `RAG_DOCTOR_SUT_TOKEN` | unset | Sent as a bearer token to your pipeline endpoint. |
+| `RAG_DOCTOR_SUT_TOKEN` | unset | Sent as a bearer token to your pipeline endpoint. The example `/api/docs-rag` endpoint requires it when set. |
+| `DOCS_RAG_MODEL` | `claude-haiku-5-5` | Model the example docs pipeline answers with. |
 | `ANTHROPIC_API_KEY` | required | Used by the agent and by the `judge` evaluator. |
 | `RAG_DOCTOR_WEB_PASSWORD` | unset | Shared password for the deployed web chat (username `demo`). Unset keeps the deployed page closed. |
 | `RAG_DOCTOR_JUDGE_MODEL` | eve's Anthropic default | Model for the `judge` evaluator: a bare Anthropic model id, or `provider/model` to route through Vercel AI Gateway. |
@@ -148,13 +151,13 @@ npm run eval
 
 `npm test` runs the unit tests for scoring, comparison, trace analysis and parsing; they need no key, and CI runs them with the type-check on every push. `npm run eval` runs three eve evals in `evals/` against a real model; they are written but have not been run yet.
 
-The agent itself has been run end to end on `claude-sonnet-5` in the web chat and in Slack, with the lexical and the judge evaluators. Loading runs or traces from a URL, a custom golden set, and a pipeline behind your own HTTP endpoint are covered by unit tests only.
+The agent itself has been run end to end on `claude-sonnet-5` in the web chat and in Slack, with the lexical and the judge evaluators. Loading a run file or a trace from a URL is covered by unit tests only.
 
 ## Limits
 
-- Runs created from an HTTP endpoint (`run:<id>`) live in process memory. Sample and demo runs are recomputed from their reference, so they survive restarts.
+- Runs created from an HTTP endpoint (`run:<id>`) are kept per conversation, the last four of them, with passages clipped to 3,000 characters. Sample and demo runs are recomputed from their reference.
 - The trace verdict looks for the sentence that carries the expected fact, word for word, in the model input. A pipeline that rewrites or summarises its context before the model call will be reported as `context_assembly` even when the fact survived.
-- Only demo runs keep traces. For your own pipeline, export the trace from your tracing backend.
+- Traces exist for demo runs and for endpoint runs whose endpoint returns them. For anything else, export the trace from your tracing backend and pass its URL.
 - The demo generator is extractive, so its faithfulness is always near 1. Use it to study retrieval and context assembly, not hallucination.
 
 ## Credits

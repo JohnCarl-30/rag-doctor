@@ -11,7 +11,8 @@ Work through these steps in order. Stop early only when the gate passes at step 
 Call `compare_runs` with the baseline and the head.
 
 - Demo pipeline: create **both** runs with `run_pipeline`. The baseline uses the settings from before the change; when the user says "the defaults", call it with no settings. Never use a `sample:*` snapshot as the baseline for a demo run: it is a different pipeline.
-- The user's own pipeline: use the two runs they give you, or ask for the baseline.
+- The user's own pipeline behind an HTTP endpoint: create both runs with `run_pipeline` and its `url`, passing the settings from before the change for the baseline and the changed settings for the head. Use the same `golden` URL for every run. Test fixes the same way, one setting at a time.
+- Run files or snapshots the user gives you: compare those, or ask for the baseline.
 
 - `passed: true`: report the table and stop. Nothing regressed.
 - Otherwise note which **stage** each failing metric belongs to. That decides where to look.
@@ -29,9 +30,9 @@ For each failing stage take the two or three rows `compare_runs` lists and call 
 
 ## 3. Locate the failing step in the trace
 
-Only demo pipeline runs (`demo:...`) have traces. For `sample:*` snapshots, `run:*` runs and run files, skip this step, say that no trace is available, and rely on step 2.
+Traces exist for demo runs (`demo:...`) and for `run:...` runs whose summary shows `traces` above 0 (the endpoint returned them). For `sample:*` snapshots, run files, and endpoint runs without traces, skip this step, say that no trace is available, and rely on step 2.
 
-For a demo head run, call `inspect_trace` on the same rows. The verdict follows the expected fact through the pipeline:
+Where traces exist, call `inspect_trace` on the same rows of the head run. The verdict follows the expected fact through the pipeline:
 
 - `retrieval`: the fact was never retrieved. Look at `top_k`, ranking and chunking.
 - `context_assembly`: retrieved, but missing from the model input. Look at truncation limits and prompt building.

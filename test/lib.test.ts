@@ -175,3 +175,23 @@ test("activity labels name a run by what differs from the defaults", () => {
   assert.equal(describeRef("https://raw.githubusercontent.com/a/b/main/run.jsonl"), "run.jsonl");
   assert.equal(describeRef("demo:top_k=many"), "demo run");
 });
+
+test("the example docs pipeline answers its golden set and returns readable traces", async () => {
+  const { answer, DEFAULT_CONFIG: defaults, parseConfig } = await import("../apps/web/lib/docs-rag/pipeline.ts");
+  const golden = parseGolden(example("docs-rag/golden.csv"));
+  assert.equal(golden.length, 18);
+  const recall = async (config: typeof defaults) => {
+    let hits = 0;
+    for (const item of golden) {
+      const result = await answer(item.question, config);
+      const row = scoreRowLexical({ question: item.question, answer: result.answer, retrieved_contexts: result.retrieved_contexts, ground_truth: item.ground_truth });
+      hits += row.metrics.recall_at_k ?? 0;
+      assert.equal(analyzeTrace(parseTrace(result.trace), { groundTruth: item.ground_truth }).steps.length, 4);
+    }
+    return hits / golden.length;
+  };
+  // Every expected answer is retrievable with the defaults; a narrower retriever loses some.
+  assert.equal(await recall(defaults), 1);
+  assert.ok((await recall({ ...defaults, chunking: "paragraph", top_k: 1 })) < 0.7);
+  assert.deepEqual(parseConfig({ top_k: 99, chunking: "nope", max_sentences: "2" }), { ...defaults, top_k: 10 });
+});

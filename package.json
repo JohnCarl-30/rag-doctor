@@ -16,7 +16,8 @@
     "test": "node --test test/*.test.ts",
     "examples": "node scripts/make-example-traces.ts",
     "dev:web": "next dev apps/web",
-    "build:web": "next build apps/web"
+    "build:web": "next build apps/web",
+    "corpus": "node scripts/build-docs-corpus.ts"
   },
   "dependencies": {
     "@shadcn/react": "^0.3.1",
