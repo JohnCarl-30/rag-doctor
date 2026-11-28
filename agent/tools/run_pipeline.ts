@@ -71,7 +71,7 @@ export default defineTool({
       // Score on the full passages, then clip what is stored so session state stays small.
       const scored = rows.map(scoreRowLexical).map((row) => ({ ...row, retrieved_contexts: row.retrieved_contexts.slice(0, 10).map((context) => context.slice(0, 3000)) }));
       const run = buildRun(scored, {
-        run_id: newRunId(),
+        run_id: newRunId(settings),
         evaluator: "lexical",
         label: endpoint.hostname,
         config: { ...settings, endpoint: `${endpoint.origin}${endpoint.pathname}`, ...(golden ? { golden } : {}), traces: traces.filter(Boolean).length },

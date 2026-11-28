@@ -24,9 +24,14 @@ export const SAMPLE_REFS = Object.keys(SAMPLES).map((name) => `sample:${name}`);
 const cache = new Map<string, Run>();
 let counter = 0;
 
-export function newRunId(): string {
+/**
+ * An endpoint run's reference spells out the settings it was made with, such as
+ * `run:top_k=1,chunking=paragraph~mx0k1`, so a label can name the run without looking it up.
+ */
+export function newRunId(settings: Record<string, unknown> = {}): string {
   counter += 1;
-  return `run:${Date.now().toString(36)}${counter}`;
+  const described = Object.entries(settings).map(([key, value]) => `${key}=${String(value).replace(/[^\w.-]/g, "")}`).join(",") || "defaults";
+  return `run:${described}~${Date.now().toString(36).slice(-4)}${counter}`;
 }
 
 export interface GoldenRow {
@@ -322,8 +327,6 @@ export function shortUrl(value: string): string {
   }
 }
 
-const NOT_SETTINGS = new Set(["endpoint", "golden", "traces", "kept_in"]);
-
 /** A short name for a run reference, for activity labels: only the demo settings that differ from the defaults. */
 export function describeRef(ref: string): string {
   const key = ref.trim();
@@ -341,16 +344,8 @@ export function describeRef(ref: string): string {
       name = "demo run";
     }
   } else if (base.startsWith("run:")) {
-    // Endpoint runs are named by the settings they were made with, when still known.
-    try {
-      const config = storedRun(base)?.config;
-      if (config) {
-        const settings = Object.entries(config).filter(([key]) => !NOT_SETTINGS.has(key)).map(([key, value]) => `${key}=${value}`);
-        name = `pipeline run (${settings.join(", ") || "defaults"})`;
-      }
-    } catch {
-      /* keep the reference */
-    }
+    const settings = /^run:(.+)~\w+$/.exec(base)?.[1];
+    if (settings) name = `pipeline run (${settings.replace(/,/g, ", ")})`;
   } else if (/^https?:\/\//.test(base)) {
     name = base.split("/").pop() || base;
   }

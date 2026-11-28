@@ -5,7 +5,7 @@ import { compareRuns, pairRows, rowEvidence, triage, worstRowDrops } from "../ag
 import { answerQuestion, DEFAULT_CONFIG } from "../agent/lib/demo-rag.ts";
 import { scoresFromVerdict } from "../agent/lib/judge.ts";
 import { scoreRowLexical } from "../agent/lib/lexical.ts";
-import { assertAllowedUrl, demoRef, describeRef, goldenOf, parseDemoRef, parseGolden, parseRunFile, pipelineOf, resolveRun, runDemo } from "../agent/lib/store.ts";
+import { assertAllowedUrl, demoRef, describeRef, goldenOf, newRunId, parseDemoRef, parseGolden, parseRunFile, pipelineOf, resolveRun, runDemo } from "../agent/lib/store.ts";
 import { analyzeTrace, parseTrace } from "../agent/lib/trace.ts";
 
 test("lexical scores reproduce the committed rag-eval-harness snapshot", async () => {
@@ -179,6 +179,11 @@ test("activity labels name a run by what differs from the defaults", () => {
 
 test("endpoint runs are kept, found again and named by their settings", async () => {
   const { storeRun, storedRun, storedTrace } = await import("../agent/lib/run-state.ts");
+  const id = newRunId({ top_k: 1, chunking: "paragraph" });
+  assert.match(id, /^run:top_k=1,chunking=paragraph~\w+$/);
+  assert.equal(describeRef(id), "pipeline run (top_k=1, chunking=paragraph)");
+  assert.equal(describeRef(newRunId()), "pipeline run (defaults)");
+  assert.equal(describeRef(`judge:${id}`), "pipeline run (top_k=1, chunking=paragraph), judged");
   const run = { run_id: "run:test1", evaluator: "lexical", means: { mrr: 1 }, error_count: 0, rows: [], config: { top_k: 1, endpoint: "https://example.test/rag", traces: 1 } };
   // Outside an eve session the run is only kept in this process.
   assert.equal(storeRun(run, [{ verdict: { stage: "retrieval" } }]), "process");
@@ -186,7 +191,6 @@ test("endpoint runs are kept, found again and named by their settings", async ()
   assert.deepEqual(storedTrace("run:test1", 0), { verdict: { stage: "retrieval" } });
   assert.equal(storedTrace("run:test1", 5), null);
   assert.equal((await resolveRun("run:test1")).run_id, "run:test1");
-  assert.equal(describeRef("run:test1"), "pipeline run (top_k=1)");
   assert.match(pipelineOf("run:test1"), /example\.test\/rag/);
   await assert.rejects(resolveRun("run:missing"), /not found/);
 });
