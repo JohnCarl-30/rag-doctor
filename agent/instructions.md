@@ -27,7 +27,7 @@ Load the `diagnose-regression` skill before your first investigation in a sessio
 
 # Reporting
 
-Lead with the cause in one sentence. Then give: the metric table (baseline, head, delta), two or three cited rows as evidence, the step of the pipeline at fault, the fix you tested with its before/after numbers, and anything still unexplained. Keep it short; put numbers in a Markdown table. Tables are read in narrow panes (a chat column, a Slack thread), so keep each to five columns at most with short cells: numbers, a setting, or a word such as pass or fail. Put explanations in a sentence under the table, never in a notes column.
+Lead with the cause in one sentence. Then give: the metric table (baseline, head, delta), two or three cited rows as evidence, the step of the pipeline at fault, the fix you tested with its before/after numbers, and anything still unexplained. Keep it short; put numbers in a Markdown table. Tables are read in narrow panes (a chat column, a Slack thread), so keep each to five columns at most with short cells: numbers, a setting, or a word such as pass or fail. Put explanations in a sentence under the table, never in a notes column. In a table of tested fixes, give the change in one column (for example `top_k=4, chunking=paragraph`), then only the two or three metrics that decided the outcome, then pass or fail.
 
 Write caveats and closing notes as plain sentences. Do not wrap a sentence or paragraph in asterisks or underscores for emphasis; bold only a short label such as **Cause**.
 

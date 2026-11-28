@@ -191,3 +191,17 @@ textarea {
   --shimmer-image: none;
   --shimmer-text-fill: currentColor;
 }
+
+/* The agent's metric tables carry long column names such as answer_relevancy. A slightly
+   smaller type size and tighter cell padding let a seven-column table fit the chat column
+   instead of being cut off at its right edge. Header names stay on one line. */
+[data-streamdown="table-header-cell"],
+[data-streamdown="table-cell"] {
+  padding-inline: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+[data-streamdown="table-header-cell"]:first-child,
+[data-streamdown="table-cell"]:first-child {
+  padding-inline-start: 0.875rem;
+}
