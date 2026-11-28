@@ -70,18 +70,17 @@ On Vercel, set the project's Build Command to `npm run build:web` and its Output
 
 The agent answers `@mentions` and DMs, replies in a thread, and keeps one session per thread, so a follow-up such as "now try top_k=3" continues the same investigation. While it works, the thread status shows the tool it is running.
 
-The channel in [`agent/channels/slack.ts`](agent/channels/slack.ts) reads two environment variables. Slack needs a public URL, so deploy first (`npx eve deploy`, or any host).
+The channel in [`agent/channels/slack.ts`](agent/channels/slack.ts) uses [Vercel Connect](https://vercel.com/kb/guide/vercel-connect), which creates the Slack app and keeps its bot token and signing secret out of the project. Deploy to Vercel first, then from the project root:
 
-1. Create an app at [api.slack.com/apps](https://api.slack.com/apps).
-2. Add the bot scopes `app_mentions:read` and `chat:write`. For DMs add `im:history`; for long replies add `files:write`.
-3. Install the app to your workspace.
-4. Set `SLACK_BOT_TOKEN` (the Bot User OAuth Token) and `SLACK_SIGNING_SECRET` (under **Basic Information**) in your host's environment and in `.env.local`.
-5. Under **Event Subscriptions** and **Interactivity & Shortcuts**, set the Request URL to `https://<your-agent>/eve/v1/slack`. Subscribe to `app_mention`, and to `message.im` for DMs.
-6. Invite the bot to a channel and mention it:
+```bash
+npx eve add channel/slack --overwrite
+```
 
-> @Rag Doctor why did sample:nimbus-weak get worse than sample:nimbus-baseline?
+Choose **Set up Vercel Connect**, approve the Slack app in the browser page it opens, and redeploy with `npx eve deploy`. Then invite the bot to a channel and mention it:
 
-On Vercel you can let Vercel Connect manage the Slack app and tokens instead: run `npx eve add channel/slack` and choose **Set up Vercel Connect**. See the [eve Slack docs](https://eve.dev/docs/channels/slack).
+> @rag-doctor why did sample:nimbus-weak get worse than sample:nimbus-baseline?
+
+To run without Vercel, choose **Use portable credentials** in the same command instead. The channel then reads `SLACK_BOT_TOKEN` and `SLACK_SIGNING_SECRET`, and you create the Slack app yourself; see the [eve Slack docs](https://eve.dev/docs/channels/slack).
 
 ## Tools
 
