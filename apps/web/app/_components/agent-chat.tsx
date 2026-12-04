@@ -36,7 +36,7 @@ import { WEB_CHAT_AGENT } from "@/app/eve-agent";
 
 const AGENT_NAME = "Rag Doctor";
 const TAGLINE = "Finds why your RAG got worse, shows the step that broke, and tests the fix.";
-const GOLDEN_URL = "https://raw.githubusercontent.com/JohnCarl-30/rag-doctor/main/examples/docs-rag/golden.csv";
+const GOLDEN_URL = "https://raw.githubusercontent.com/dyeyyyccc/rag-doctor/main/examples/docs-rag/golden.csv";
 const STARTERS: readonly { label: string; prompt: string | ((origin: string) => string) }[] = [
   {
     label: "Diagnose a live pipeline",

@@ -1,6 +1,6 @@
 # Rag Doctor
 
-[![CI](https://github.com/JohnCarl-30/rag-doctor/actions/workflows/ci.yml/badge.svg)](https://github.com/JohnCarl-30/rag-doctor/actions/workflows/ci.yml)
+[![CI](https://github.com/dyeyyyccc/rag-doctor/actions/workflows/ci.yml/badge.svg)](https://github.com/dyeyyyccc/rag-doctor/actions/workflows/ci.yml)
 
 **Your RAG got worse. Rag Doctor finds out why, shows the step that broke, and tests the fix.**
 
@@ -52,10 +52,10 @@ Those numbers are from the lexical evaluator. In one run with the `judge` evalua
 
 Other prompts:
 
-- `Why did sample:nimbus-weak get worse than sample:nimbus-baseline?` uses two frozen snapshots from [rag-eval-harness](https://github.com/JohnCarl-30/rag-eval-harness).
+- `Why did sample:nimbus-weak get worse than sample:nimbus-baseline?` uses two frozen snapshots from [rag-eval-harness](https://github.com/dyeyyyccc/rag-eval-harness).
 - `Someone set context_char_limit to 250. What did it break?` produces a failure after retrieval, in prompt assembly.
-- `Run the demo pipeline on the golden set at https://raw.githubusercontent.com/JohnCarl-30/rag-doctor/main/examples/golden.csv with the defaults and with top_k=1, and compare them.` uses your own questions; see [`examples/`](examples/).
-- `Inspect the trace at https://raw.githubusercontent.com/JohnCarl-30/rag-doctor/main/examples/traces/context-cut.json. The expected answer is "Event data never crosses workspaces."` reads a recorded trace.
+- `Run the demo pipeline on the golden set at https://raw.githubusercontent.com/dyeyyyccc/rag-doctor/main/examples/golden.csv with the defaults and with top_k=1, and compare them.` uses your own questions; see [`examples/`](examples/).
+- `Inspect the trace at https://raw.githubusercontent.com/dyeyyyccc/rag-doctor/main/examples/traces/context-cut.json. The expected answer is "Event data never crosses workspaces."` reads a recorded trace.
 
 ## Web chat
 
@@ -162,7 +162,7 @@ The agent itself has been run end to end on `claude-sonnet-5` in the web chat an
 
 ## Credits
 
-The Nimbus articles, golden questions and the two sample snapshots come from [rag-eval-harness](https://github.com/JohnCarl-30/rag-eval-harness) (MIT).
+The Nimbus articles, golden questions and the two sample snapshots come from [rag-eval-harness](https://github.com/dyeyyyccc/rag-eval-harness) (MIT).
 
 ## License
 
